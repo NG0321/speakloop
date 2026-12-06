@@ -8,6 +8,7 @@ No real model loading, no real audio, no real personal data.
 from __future__ import annotations
 
 import os
+import random
 import re
 from typing import Any
 
@@ -25,7 +26,10 @@ from .schemas import (
     SessionMeta,
     SkillState,
     Transcript,
+    Word,
 )
+from .pipeline.audio_features import extract_audio_features, AudioFeatureError
+from .pipeline.drill_manager import load_drills
 
 # ---------------------------------------------------------------------------
 # App and CORS
@@ -51,8 +55,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_AUDIO_SEC = 120.0
 ANONYMOUS_SESSION_RE = re.compile(r"^sess-[A-Za-z0-9_-]+$")
+
+# v1 in-memory state. No database and no real audio are used.
+SKILL_STATES: dict[str, SkillState] = {}
+FAIL_COUNTS: dict[str, int] = {}
+SESSION_META_CONTEXT: dict[str, dict[str, Any]] = {}
+PLACEHOLDER_TIMESTAMP = "2026-01-01T00:00:00Z"
+_STATUS_PRIORITY = {
+    "needs_review": 0,
+    "not_started": 1,
+    "practicing": 2,
+    "mastered": 3,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -234,20 +249,46 @@ def _check_anxiety(value: int | None, code: str) -> None:
         raise ApiError(400, code, "anxiety value must be between 1 and 5.")
 
 
-async def _check_audio_duration(file: UploadFile) -> float:
-    """Placeholder duration probe.
-
-    Replace with pipeline.preprocess.load_audio / a real duration reader.
-    The 413 branch is already wired for when that probe returns a value.
-    """
-    duration_sec = 0.0
-    if duration_sec > MAX_AUDIO_SEC:
+def _record_anxiety_after(session_id: str, metrics: dict[str, Any] | None) -> None:
+    """Store the post-drill anxiety score in the in-memory session context."""
+    if not metrics or "anxiety_after" not in metrics:
+        return
+    value = metrics["anxiety_after"]
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
         raise ApiError(
-            413,
-            "AUDIO_TOO_LONG",
-            f"Audio exceeds the {MAX_AUDIO_SEC:.0f} second limit.",
+            400,
+            "INVALID_REQUEST",
+            "metrics.anxiety_after must be an integer between 1 and 5.",
         )
-    return duration_sec
+    SESSION_META_CONTEXT.setdefault(session_id, {})["anxiety_after"] = value
+
+
+def _skill_status(skill_id: str) -> str:
+    """Return the stored status, or not_started for a never-practiced skill."""
+    state = SKILL_STATES.get(skill_id)
+    return state.status if state is not None else "not_started"
+
+
+def _prioritize_drills(drills: list[DrillUnit]) -> list[DrillUnit]:
+    """Order drills by skill status, shuffling inside each priority bucket."""
+    buckets: dict[int, list[DrillUnit]] = {}
+    for drill in drills:
+        priority = _STATUS_PRIORITY.get(_skill_status(drill.related_sub_skill), 4)
+        buckets.setdefault(priority, []).append(drill)
+    ordered: list[DrillUnit] = []
+    for priority in sorted(buckets):
+        group = buckets[priority][:]
+        random.shuffle(group)
+        ordered.extend(group)
+    return ordered
+
+
+def _coerce_words(raw: Any) -> list[Word]:
+    """Normalize pipeline word objects to contract Word models."""
+    words: list[Word] = []
+    for item in raw:
+        words.append(item if isinstance(item, Word) else Word.model_validate(item))
+    return words
 
 
 # ---------------------------------------------------------------------------
@@ -256,36 +297,35 @@ async def _check_audio_duration(file: UploadFile) -> float:
 
 
 async def _run_diagnosis_pipeline(
-    file: UploadFile,
     session_id: str,
-    reference_text: str,
     scenario: ScenarioParams,
     anxiety_before: int | None,
-    duration_sec: float,
+    features: Any,
 ) -> DiagnosisResult:
-    """Assemble DiagnosisResult.
+    """Assemble DiagnosisResult from extracted audio features.
 
-    TODO(Captain): call pipeline modules in this order:
-        preprocess -> transcribe -> pronunciation / fluency / content
-        -> ois_generator (rule template first; LLM polish only)
-        -> fallback: observation marks template source and
-           scaffold_level_required=L4 when LLM is unavailable or a banned
-           word is hit.
-    No placeholder item is emitted here: every emitted item must carry a
-    complete OIS triple with a valid time_range.
+    TODO(Captain): call diagnosis modules in this order:
+        pronunciation / fluency / content -> ois_generator (rule template
+        first; LLM polish only) -> fallback: observation marks template source
+        and scaffold_level_required=L4 when LLM is unavailable or a banned
+        word is hit.
+    Items and skill_states stay empty until those diagnostics are wired.
     """
-    del file, reference_text  # consumed by the real pipeline
     return DiagnosisResult(
         session_meta=SessionMeta(
             session_id=session_id,
             created_at="2026-01-01T00:00:00Z",
-            duration_sec=duration_sec,
+            duration_sec=features.duration_sec,
             scenario=scenario.model_dump_json(),
             anonymized=True,
             anxiety_before=anxiety_before,
             anxiety_after=None,
         ),
-        transcript=Transcript(full_text="", words=[], language="en"),
+        transcript=Transcript(
+            full_text=features.full_text,
+            words=_coerce_words(features.words),
+            language="en",
+        ),
         items=[],
         skill_states=[],
         overall_scaffold_level="L4",
@@ -319,11 +359,15 @@ async def diagnose(
     _check_anxiety(anxiety_before, "INVALID_REQUEST")
     if not (file.content_type or "").startswith("audio/"):
         raise ApiError(415, "UNSUPPORTED_AUDIO_TYPE", "Uploaded file is not audio.")
-    duration_sec = await _check_audio_duration(file)
+
+    try:
+        features = await extract_audio_features(file, reference_text)
+    except AudioFeatureError as exc:
+        raise ApiError(exc.http_status, exc.code, exc.message, exc.detail) from exc
 
     try:
         return await _run_diagnosis_pipeline(
-            file, session_id, reference_text, scenario, anxiety_before, duration_sec
+            session_id, scenario, anxiety_before, features
         )
     except ApiError:
         raise
@@ -339,15 +383,13 @@ async def diagnose(
 @app.get("/skills", response_model=SkillStateListResponse)
 async def get_skills() -> SkillStateListResponse:
     """Return SkillState list for the mastery matrix and review queue."""
-    # TODO(Captain): read the in-memory skill state store.
-    return SkillStateListResponse(items=[])
+    return SkillStateListResponse(items=list(SKILL_STATES.values()))
 
 
 @app.get("/drills", response_model=DrillListResponse)
 async def get_drills() -> DrillListResponse:
     """Return micro-drill units from data/micro_drills.json."""
-    # TODO(Member C / Captain): load data/micro_drills.json (read-only).
-    return DrillListResponse(items=[])
+    return DrillListResponse(items=load_drills())
 
 
 @app.post("/drills/{drill_id}/submit", response_model=DrillSubmitResponse)
@@ -355,28 +397,62 @@ async def submit_drill(
     drill_id: str,
     payload: DrillSubmitRequest,
 ) -> DrillSubmitResponse:
-    """Submit one drill result and return the updated SkillState."""
+    """Submit one drill result and apply the D3 in-memory state machine."""
     _check_session_id(payload.session_id)
     if not drill_id.strip():
         raise ApiError(400, "INVALID_REQUEST", "drill_id must not be blank.")
-    # TODO(Captain): resolve drill_id from data/micro_drills.json;
-    # if it is missing, raise ApiError(404, "DRILL_NOT_FOUND", ...).
-    # TODO(Captain): apply the state machine and two-failure downgrade rule.
+
+    drills = load_drills()
+    drill = next((item for item in drills if item.id == drill_id), None)
+    if drill is None:
+        raise ApiError(404, "DRILL_NOT_FOUND", f"Drill {drill_id} was not found.")
+
+    _record_anxiety_after(payload.session_id, payload.metrics)
+
+    skill_id = drill.related_sub_skill
+    previous = SKILL_STATES.get(skill_id)
+    attempts = (previous.attempts if previous is not None else 0) + 1
+    next_review = previous.next_review if previous is not None else PLACEHOLDER_TIMESTAMP
+
+    if payload.passed:
+        status = "mastered"
+        mastered = True
+        last_score = 1.0
+        FAIL_COUNTS[skill_id] = 0
+        degraded = False
+        reason = "Drill passed; skill marked as mastered."
+    else:
+        fail_count = FAIL_COUNTS.get(skill_id, 0) + 1
+        last_score = 0.0
+        if fail_count >= 2:
+            status = "needs_review"
+            mastered = False
+            FAIL_COUNTS[skill_id] = 0
+            degraded = True
+            reason = "Two consecutive failures; task downgraded to needs_review."
+        else:
+            status = "practicing"
+            mastered = False
+            FAIL_COUNTS[skill_id] = fail_count
+            degraded = False
+            reason = "Drill not passed; skill marked as practicing."
+
     state = SkillState(
-        skill_id=f"skill-{drill_id}",
-        mastered=payload.passed,
-        attempts=1,
-        last_practiced="2026-01-01T00:00:00Z",
-        next_review="2026-01-02T00:00:00Z",
-        status="mastered" if payload.passed else "practicing",
-        last_score=1.0 if payload.passed else None,
+        skill_id=skill_id,
+        mastered=mastered,
+        attempts=attempts,
+        last_practiced=PLACEHOLDER_TIMESTAMP,
+        next_review=next_review,
+        status=status,
+        last_score=last_score,
     )
+    SKILL_STATES[skill_id] = state
     return DrillSubmitResponse(
         session_id=payload.session_id,
         drill_id=drill_id,
         skill_state=state,
-        degraded=False,
-        reason="Placeholder state; drill pipeline not wired yet.",
+        degraded=degraded,
+        reason=reason,
     )
 
 
@@ -389,15 +465,36 @@ async def training_today(
     sid = session_id or "sess-0001"
     _check_session_id(sid)
     _check_anxiety(anxiety_before, "BAD_SCENARIO_PARAMS")
-    # TODO(Captain): delegate scheduling to backend/app/pipeline/.
+
+    ordered = _prioritize_drills(load_drills())
     high_anxiety = anxiety_before is not None and anxiety_before >= 4
+
+    if high_anxiety:
+        pool = [item for item in ordered if item.scaffold_level in ("L1", "L2")]
+        if len(pool) < 2:
+            raise ApiError(
+                500,
+                "PIPELINE_FAILURE",
+                "Not enough L1/L2 drills for a high-anxiety schedule.",
+            )
+        selected = pool[:3]
+        integration_task = None
+        reason = "High anxiety reported; only L1/L2 drills selected and integration task removed."
+    else:
+        if len(ordered) < 2:
+            raise ApiError(
+                500,
+                "PIPELINE_FAILURE",
+                "Not enough drills to build today's schedule.",
+            )
+        selected = ordered[:2]
+        remaining = ordered[2:]
+        integration_task = random.choice(remaining) if remaining else None
+        reason = "Routine schedule; drills prioritized by skill state."
+
     return TrainingTodayResponse(
         session_id=sid,
-        drills=[],
-        integration_task=None,
-        reason=(
-            "High anxiety reported; integration task removed."
-            if high_anxiety
-            else "Placeholder schedule; training pipeline not wired yet."
-        ),
+        drills=selected,
+        integration_task=integration_task,
+        reason=reason,
     )
