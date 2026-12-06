@@ -10,3 +10,6 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+
+# WorkBuddy workspace data
+.workbuddy/

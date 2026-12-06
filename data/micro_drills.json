@@ -1,0 +1,50 @@
+[
+  {
+    "id": "drill-0001",
+    "name": "填充词拦截单句版",
+    "duration_sec": 60,
+    "pass_criteria": "重录后该句填充词数为 0，且每条命中都带 time_range。",
+    "related_sub_skill": "B4",
+    "scaffold_level": "L2"
+  },
+  {
+    "id": "drill-0002",
+    "name": "最小对立对跟读",
+    "duration_sec": 45,
+    "pass_criteria": "完成不少于 5 次跟读尝试，系统记录每次时间戳。",
+    "related_sub_skill": "B1",
+    "scaffold_level": "L1"
+  },
+  {
+    "id": "drill-0003",
+    "name": "单句重音标记",
+    "duration_sec": 60,
+    "pass_criteria": "选中的重音词与参考重音词一致，且完成 3 遍跟读。",
+    "related_sub_skill": "B2",
+    "scaffold_level": "L2"
+  },
+  {
+    "id": "drill-0004",
+    "name": "单句停顿插入",
+    "duration_sec": 45,
+    "pass_criteria": "标记处静默时长在 0.3 至 0.8 秒之间，且全句停顿标记不超过 1 处。",
+    "related_sub_skill": "B3",
+    "scaffold_level": "L2"
+  },
+  {
+    "id": "drill-0005",
+    "name": "语速稳态单句版",
+    "duration_sec": 90,
+    "pass_criteria": "落在目标上下 20% 内的窗口占比不低于 80%。",
+    "related_sub_skill": "B5",
+    "scaffold_level": "L3"
+  },
+  {
+    "id": "drill-0006",
+    "name": "钩子填空",
+    "duration_sec": 30,
+    "pass_criteria": "空位恰好 1 处，填完后首句总词数不超过 15，完成 2 遍朗读。",
+    "related_sub_skill": "A2",
+    "scaffold_level": "L2"
+  }
+]
