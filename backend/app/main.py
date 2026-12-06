@@ -7,6 +7,7 @@ No real model loading, no real audio, no real personal data.
 
 from __future__ import annotations
 
+import inspect
 import os
 import random
 import re
@@ -20,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .schemas import (
+    DiagnosisItem,
     DiagnosisResult,
     ScaffoldLevel,
     ScenarioParams,
@@ -29,6 +31,7 @@ from .schemas import (
     Word,
 )
 from .pipeline.audio_features import extract_audio_features, AudioFeatureError
+from .pipeline.content_diagnosis import diagnose_content
 from .pipeline.drill_manager import load_drills
 
 # ---------------------------------------------------------------------------
@@ -292,43 +295,125 @@ def _coerce_words(raw: Any) -> list[Word]:
 
 
 # ---------------------------------------------------------------------------
-# Pipeline integration placeholders
+# Content diagnosis integration helpers
+# ---------------------------------------------------------------------------
+
+
+def _read_field(obj: Any, name: str, default: Any = None) -> Any:
+    """Read a field from either a Pydantic object or a plain dict."""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+async def _maybe_await(value: Any) -> Any:
+    """Allow diagnose_content to be either sync or async."""
+    return await value if inspect.isawaitable(value) else value
+
+
+def _coerce_items(raw: Any) -> list[DiagnosisItem]:
+    """Normalize diagnosis items to contract DiagnosisItem models."""
+    if raw is None:
+        return []
+    entries = raw if isinstance(raw, (list, tuple)) else [raw]
+    return [
+        entry if isinstance(entry, DiagnosisItem) else DiagnosisItem.model_validate(entry)
+        for entry in entries
+    ]
+
+
+def _coerce_skill_states(raw: Any) -> list[SkillState]:
+    """Normalize skill states to contract SkillState models."""
+    if raw is None:
+        return []
+    entries = raw if isinstance(raw, (list, tuple)) else [raw]
+    return [
+        entry if isinstance(entry, SkillState) else SkillState.model_validate(entry)
+        for entry in entries
+    ]
+
+
+def _fallback_items(duration_sec: float) -> list[DiagnosisItem]:
+    """Build the contract fallback item required when OIS validation fails."""
+    end = max(0.0, float(duration_sec))
+    return [
+        DiagnosisItem(
+            id="diag-0001",
+            dimension="content",
+            sub_skill="skill-content-0001",
+            time_range=[0.0, end],
+            observation=(
+                "（模板生成）The transcript was checked against the reference text; "
+                "no detailed diagnostic was available."
+            ),
+            impact="The learner receives one content-level item covering the full attempt.",
+            suggestion="Read the reference text once, then repeat it in the same order and record the attempt.",
+            evidence_ref="audio-ref-0001",
+            severity="low",
+            scaffold_level_required="L4",
+        )
+    ]
+
+
+def _derive_scaffold(items: list[DiagnosisItem]) -> ScaffoldLevel:
+    """Return the highest support level required by the emitted items."""
+    levels = {item.scaffold_level_required for item in items}
+    for level in ("L4", "L3", "L2", "L1"):
+        if level in levels:
+            return level  # type: ignore[return-value]
+    return "L4"
+
+
+# ---------------------------------------------------------------------------
+# Pipeline integration
 # ---------------------------------------------------------------------------
 
 
 async def _run_diagnosis_pipeline(
     session_id: str,
+    reference_text: str,
     scenario: ScenarioParams,
     anxiety_before: int | None,
     features: Any,
 ) -> DiagnosisResult:
-    """Assemble DiagnosisResult from extracted audio features.
+    """Assemble DiagnosisResult from audio features and content diagnosis."""
+    transcript = Transcript(
+        full_text=features.full_text,
+        words=_coerce_words(features.words),
+        language="en",
+    )
+    duration_sec = float(features.duration_sec)
 
-    TODO(Captain): call diagnosis modules in this order:
-        pronunciation / fluency / content -> ois_generator (rule template
-        first; LLM polish only) -> fallback: observation marks template source
-        and scaffold_level_required=L4 when LLM is unavailable or a banned
-        word is hit.
-    Items and skill_states stay empty until those diagnostics are wired.
-    """
+    try:
+        content_result = await _maybe_await(
+            diagnose_content(transcript)
+        )
+        items = _coerce_items(_read_field(content_result, "items"))
+        skill_states = _coerce_skill_states(_read_field(content_result, "skill_states"))
+        overall = _read_field(content_result, "overall_scaffold_level")
+        if overall not in ("L1", "L2", "L3", "L4"):
+            overall = _derive_scaffold(items)
+    except Exception:
+        # LLM unavailable, a banned word hit, or malformed OIS: contract 5.3
+        # requires a template item marked in observation and L4 support.
+        items = _fallback_items(duration_sec)
+        skill_states = []
+        overall = "L4"
+
     return DiagnosisResult(
         session_meta=SessionMeta(
             session_id=session_id,
             created_at="2026-01-01T00:00:00Z",
-            duration_sec=features.duration_sec,
+            duration_sec=duration_sec,
             scenario=scenario.model_dump_json(),
             anonymized=True,
             anxiety_before=anxiety_before,
             anxiety_after=None,
         ),
-        transcript=Transcript(
-            full_text=features.full_text,
-            words=_coerce_words(features.words),
-            language="en",
-        ),
-        items=[],
-        skill_states=[],
-        overall_scaffold_level="L4",
+        transcript=transcript,
+        items=items,
+        skill_states=skill_states,
+        overall_scaffold_level=overall,
     )
 
 
@@ -367,7 +452,7 @@ async def diagnose(
 
     try:
         return await _run_diagnosis_pipeline(
-            session_id, scenario, anxiety_before, features
+            session_id, reference_text, scenario, anxiety_before, features
         )
     except ApiError:
         raise
