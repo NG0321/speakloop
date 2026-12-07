@@ -1,0 +1,116 @@
+{
+  "version": "v1.0",
+  "note": "Problem-to-strategy knowledge base. All suggestions follow PROJECT_CONTRACT.md section 5.2 banned-word rules.",
+  "problems": [
+    {
+      "problem_id": "PROB-001",
+      "problem_name": "连续填充词（um/uh 扎堆）",
+      "keywords": ["filler", "high_density", "um", "uh"],
+      "solution_steps": [
+        "1. 把卡顿的那句话写下来，用斜杠 / 标出换气点。",
+        "2. 慢速跟读3遍，遇斜杠停顿0.5秒。",
+        "3. 不看稿，正常语速重录1遍。"
+      ],
+      "action_suggestion": "请用换气点标记法重录这句话 3 遍，每段停顿 0.5 秒。"
+    },
+    {
+      "problem_id": "PROB-002",
+      "problem_name": "长停顿（超过 2 秒的静默）",
+      "keywords": ["pause", "long_silence", "hesitation"],
+      "solution_steps": [
+        "1. 标出停顿超过 2 秒的位置，写下停顿前最后一个词。",
+        "2. 把该词与下一句首词连成一条意群，慢速连读 3 遍。",
+        "3. 计时重录，把该处停顿压到 1 秒以内。"
+      ],
+      "action_suggestion": "请用意群连读法重录停顿点 3 遍，每处停顿不超过 1 秒。"
+    },
+    {
+      "problem_id": "PROB-003",
+      "problem_name": "语速太快",
+      "keywords": ["speech_rate", "too_fast", "pace"],
+      "solution_steps": [
+        "1. 计时录一遍，数出 30 秒内的词数。",
+        "2. 按句号把稿子切成短句，句间停 0.5 秒后跟读 3 遍。",
+        "3. 重录同一段，把 30 秒词数控制在 100 至 120 之间。"
+      ],
+      "action_suggestion": "请按每分钟 200 至 240 词的标准重录本段 2 遍，句间停顿 0.5 秒。"
+    },
+    {
+      "problem_id": "PROB-004",
+      "problem_name": "语调平淡",
+      "keywords": ["prosody", "flat_intonation", "monotone"],
+      "solution_steps": [
+        "1. 在讲稿上标出 3 个关键词，分别画上升箭头或下降箭头。",
+        "2. 按箭头跟读 3 遍，关键词的音量比相邻词高一档。",
+        "3. 回放录音，确认 3 处关键词都出现了音高拐点。"
+      ],
+      "action_suggestion": "请用升降箭头标出 3 个关键词并跟读 3 遍，回放时确认每处都有音高拐点。"
+    },
+    {
+      "problem_id": "PROB-005",
+      "problem_name": "眼神游移",
+      "keywords": ["visual", "eye_contact", "gaze", "frame"],
+      "solution_steps": [
+        "1. 把讲稿分成 3 段，每段选 1 个固定注视点（正前方或镜头）。",
+        "2. 每段只读 20 秒，读完后视线回到注视点再翻页。",
+        "3. 回放截图，逐段确认视线是否停在注视点。"
+      ],
+      "action_suggestion": "请用三段定点注视法重录 1 遍，每段视线停留 20 秒。"
+    },
+    {
+      "problem_id": "PROB-006",
+      "problem_name": "缺乏手势",
+      "keywords": ["visual", "gesture", "hand_movement", "frame"],
+      "solution_steps": [
+        "1. 在讲稿上标出 2 个要点句，各配一个动作：摊手或手指数数。",
+        "2. 对着镜头把动作和句子同步练 3 遍，手臂停在胸口到腰之间。",
+        "3. 录一遍并回放，确认 2 个动作都落在对应的句子上。"
+      ],
+      "action_suggestion": "请在 2 个要点句上各配 1 个手势，同步录音 3 遍后回放核对。"
+    },
+    {
+      "problem_id": "PROB-007",
+      "problem_name": "逻辑跳跃",
+      "keywords": ["content", "logic_jump", "transition", "structure"],
+      "solution_steps": [
+        "1. 把讲稿写成 3 条要点，每条不超过 15 个词。",
+        "2. 在两条要点之间插入一句连接语，例如“接下来看第二点”。",
+        "3. 按 3 条要点顺序重录 1 遍，每条之间读出连接语。"
+      ],
+      "action_suggestion": "请用三条要点加连接语的结构重录 1 遍，每两条要点之间读一句连接语。"
+    },
+    {
+      "problem_id": "PROB-008",
+      "problem_name": "发音含糊、词尾吞音",
+      "keywords": ["pronunciation", "articulation", "low_confidence", "word_ending"],
+      "solution_steps": [
+        "1. 圈出转写里置信度偏低的词，逐个拆成音节慢读 3 遍。",
+        "2. 把词尾辅音单独读 3 遍，例如 /t/、/d/、/k/。",
+        "3. 把这些词放回原句重录 1 遍，回放时确认词尾能听清。"
+      ],
+      "action_suggestion": "请把低置信度词拆成音节各读 3 遍，再放回原句重录 1 遍。"
+    },
+    {
+      "problem_id": "PROB-009",
+      "problem_name": "重音错位",
+      "keywords": ["prosody", "word_stress", "focus"],
+      "solution_steps": [
+        "1. 找出每句承载信息的词（名词或动词），在下方画线。",
+        "2. 慢速朗读 3 遍，画线词读得比相邻词更响、更长。",
+        "3. 重录并回放，确认每句的画线词都能被听出来。"
+      ],
+      "action_suggestion": "请给每句的信息词画下划线并跟读 3 遍，回放时确认重音落在信息词上。"
+    },
+    {
+      "problem_id": "PROB-010",
+      "problem_name": "句式冗长、换气断句",
+      "keywords": ["fluency", "long_sentence", "breath", "chunking"],
+      "solution_steps": [
+        "1. 找出超过 20 个词的句子，在逗号处用斜杠切成两段。",
+        "2. 每段单独读 3 遍，段末停 0.5 秒。",
+        "3. 把两段连起来重录 1 遍，每口气息只读一段。"
+      ],
+      "action_suggestion": "请把长句按逗号切成两段，各读 3 遍后连读重录 1 遍。"
+    }
+  ]
+}
