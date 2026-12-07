@@ -8,6 +8,7 @@ No real model loading, no real audio, no real personal data.
 from __future__ import annotations
 
 import inspect
+import logging
 import os
 import random
 import re
@@ -33,6 +34,9 @@ from .schemas import (
 from .pipeline.audio_features import extract_audio_features, AudioFeatureError
 from .pipeline.content_diagnosis import diagnose_content
 from .pipeline.drill_manager import load_drills
+from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
+
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # App and CORS
@@ -375,22 +379,50 @@ async def _run_diagnosis_pipeline(
     scenario: ScenarioParams,
     anxiety_before: int | None,
     features: Any,
+    audio_bytes: bytes,
+    audio_filename: str | None,
 ) -> DiagnosisResult:
     """Assemble DiagnosisResult from audio features and content diagnosis."""
-    transcript = Transcript(
-        full_text=features.full_text,
-        words=_coerce_words(features.words),
-        language="en",
-    )
-    duration_sec = float(features.duration_sec)
+    words = _coerce_words(getattr(features, "words", None) or [])
+    full_text = str(getattr(features, "full_text", "") or "")
+    duration_sec = float(getattr(features, "duration_sec", 0.0) or 0.0)
+
+    force_whisper = os.getenv("SPEAKLOOP_FORCE_WHISPER", "0") == "1"
+    if force_whisper or not words or not full_text:
+        try:
+            full_text, raw_words, asr_duration = transcribe_with_whisper(
+                audio_bytes, audio_filename
+            )
+            words = _coerce_words(raw_words)
+            if duration_sec <= 0:
+                duration_sec = asr_duration
+            log.info("Whisper produced %d words and %.2fs audio", len(words), duration_sec)
+        except Exception as exc:
+            log.warning("Whisper transcription unavailable; using template fallback: %s", exc)
+
+    transcript = Transcript(full_text=full_text, words=words, language="en")
 
     try:
         content_result = await _maybe_await(
             diagnose_content(transcript)
         )
-        items = _coerce_items(_read_field(content_result, "items"))
-        skill_states = _coerce_skill_states(_read_field(content_result, "skill_states"))
-        overall = _read_field(content_result, "overall_scaffold_level")
+        # Member B exposes diagnose_content() as a bare list of DiagnosisItem.
+        # Older wrappers returned a dict with items/skill_states; accept both.
+        if isinstance(content_result, (list, tuple)):
+            raw_items: Any = content_result
+            raw_states: Any = None
+            raw_overall: Any = None
+        else:
+            raw_items = _read_field(content_result, "items")
+            raw_states = _read_field(content_result, "skill_states")
+            raw_overall = _read_field(content_result, "overall_scaffold_level")
+        items = _coerce_items(raw_items)
+        skill_states = _coerce_skill_states(raw_states)
+        overall = raw_overall
+        if not items:
+            items = _coerce_items(
+                build_diagnosis_items(transcript, reference_text, duration_sec)
+            )
         if overall not in ("L1", "L2", "L3", "L4"):
             overall = _derive_scaffold(items)
     except Exception:
@@ -450,9 +482,18 @@ async def diagnose(
     except AudioFeatureError as exc:
         raise ApiError(exc.http_status, exc.code, exc.message, exc.detail) from exc
 
+    await file.seek(0)
+    audio_bytes = await file.read()
+
     try:
         return await _run_diagnosis_pipeline(
-            session_id, reference_text, scenario, anxiety_before, features
+            session_id,
+            reference_text,
+            scenario,
+            anxiety_before,
+            features,
+            audio_bytes,
+            file.filename,
         )
     except ApiError:
         raise
