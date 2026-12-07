@@ -1,0 +1,257 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #1f2933;
+  background: #f5f7fa;
+  font-size: 15px;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+.page {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-x: hidden;
+}
+
+.hero h1 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.hero p {
+  margin: 0;
+  font-size: 13px;
+  color: #5c6b7a;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid #dfe5ec;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eef2f7;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8b9bad;
+  flex: 0 0 auto;
+}
+
+.status-recording .dot { background: #d64545; }
+.status-recording { background: #fdecec; color: #8b2020; }
+.status-uploading .dot { background: #d98b1f; }
+.status-uploading { background: #fdf3e3; color: #7a4d0c; }
+.status-failed .dot { background: #c2352b; }
+.status-failed { background: #fdecec; color: #8b2020; }
+.status-interrupted .dot { background: #c2352b; }
+.status-interrupted { background: #fdecec; color: #8b2020; }
+.status-done .dot { background: #2f7a4d; }
+.status-done { background: #e9f6ee; color: #1f5c39; }
+
+.clock {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.clock strong {
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+.clock span {
+  font-size: 13px;
+  color: #5c6b7a;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button {
+  flex: 1 1 120px;
+  min-height: 46px;
+  border: 1px solid #2f6fb5;
+  border-radius: 10px;
+  background: #2f6fb5;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #c9d3de;
+  border-color: #c9d3de;
+  color: #6b7a89;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: #ffffff;
+  color: #2f6fb5;
+}
+
+button.secondary:disabled {
+  background: #f2f5f8;
+  color: #8b9bad;
+  border-color: #dfe5ec;
+}
+
+button.link {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  background: transparent;
+  border: none;
+  color: #2f6fb5;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f2f6fb;
+  border-left: 3px solid #2f6fb5;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 14px;
+}
+
+.field > span,
+.field legend {
+  font-weight: 600;
+}
+
+textarea,
+input[type="number"],
+select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d3dce6;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  background: #ffffff;
+}
+
+textarea { resize: vertical; line-height: 1.6; }
+
+.range {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.range label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scenario {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed #c9d3de;
+  border-radius: 10px;
+}
+
+.scenario label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.scenario label.inline {
+  flex-direction: row;
+  align-items: center;
+}
+
+.metric {
+  margin: 0;
+  font-size: 14px;
+}
+
+.metric strong { font-size: 18px; }
+
+code {
+  background: #eef2f7;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: #5c6b7a;
+  line-height: 1.6;
+}
+
+.json {
+  margin: 0;
+  padding: 12px;
+  background: #f7f9fc;
+  border: 1px solid #e1e7ee;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}

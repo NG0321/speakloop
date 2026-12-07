@@ -1,0 +1,99 @@
+/**
+ * POST /diagnose client.
+ *
+ * Request fields are copied verbatim from api.md section 2 and
+ * docs/client_field_map.md section 3.1. The client never sends transcript or
+ * session_meta: the server generates those (api.md section 2).
+ */
+
+// Contract 4.5: exactly five fields, no reaction_style (v1.1 extension).
+export const DEFAULT_SCENARIO_PARAMS = Object.freeze({
+  time_pressure: 0.0,
+  audience_size: 0,
+  noise_level: 'quiet',
+  interruption: false,
+  qa_pressure: false,
+});
+
+// Contract 4.7: the response root has exactly these five fields.
+const RESULT_ROOT_FIELDS = Object.freeze([
+  'session_meta',
+  'transcript',
+  'items',
+  'skill_states',
+  'overall_scaffold_level',
+]);
+
+// Contract section 9: placeholder upload name, never a real user audio file.
+const UPLOAD_FILENAME = 'audio-ref.wav';
+
+// api.md unified error codes -> client_field_map.md section 3.3 UI handling.
+const ERROR_HINTS = Object.freeze({
+  INVALID_REQUEST: '请求字段不合法，请检查表单后重试。',
+  EMPTY_REFERENCE_TEXT: '参考稿为空，请补一句英文再上传。',
+  BAD_SCENARIO_PARAMS: '场景参数不合法，请展开「场景设置」检查取值。',
+  AUDIO_TOO_LONG: '录音超过 120 秒，请录短一点；本地录音已保留。',
+  UNSUPPORTED_AUDIO_TYPE: '后端不接受该音频格式，可重录后重试；本地录音已保留。',
+  SCHEMA_VALIDATION_ERROR: '请求未通过校验，请点「重试」。',
+  PIPELINE_FAILURE: '服务暂时不可用，请稍后点「重试」；本地录音已保留。',
+  DRILL_NOT_FOUND: '资源不存在，请点「重试」。',
+});
+
+export function describeError(error) {
+  const code = error && error.code ? error.code : 'NETWORK_FAILURE';
+  if (code === 'NETWORK_FAILURE' || code === 'MIC_UNSUPPORTED') {
+    return '网络不可用或连接中断，请点「重试」；本地录音已保留。';
+  }
+  return ERROR_HINTS[code] || '上传失败，请点「重试」；本地录音已保留。';
+}
+
+function resolveBase() {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  return configured && configured.trim()
+    ? configured.trim().replace(/\/$/, '')
+    : '/api';
+}
+
+/** Log the untouched DiagnosisResult; the client never rewrites OIS text. */
+export function logDiagnosisResult(payload) {
+  console.log('[SpeakLoop] POST /diagnose response JSON:', payload);
+  console.log('[SpeakLoop] POST /diagnose response JSON (formatted):\n' + JSON.stringify(payload, null, 2));
+  const missing = RESULT_ROOT_FIELDS.filter((key) => !(key in (payload || {})));
+  if (missing.length > 0) {
+    console.warn('[SpeakLoop] response root is missing contract fields:', missing);
+  }
+}
+
+export async function postDiagnose({
+  blob,
+  sessionId,
+  referenceText,
+  scenarioParams,
+  anxietyBefore,
+  signal,
+}) {
+  const form = new FormData();
+  form.append('file', blob, UPLOAD_FILENAME);
+  form.append('session_id', sessionId);
+  form.append('reference_text', referenceText);
+  form.append('scenario_params', JSON.stringify(scenarioParams));
+  form.append('anxiety_before', String(anxietyBefore));
+
+  // Let the browser set multipart/form-data with its own boundary.
+  const response = await fetch(`${resolveBase()}/diagnose`, {
+    method: 'POST',
+    body: form,
+    signal,
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = (payload && payload.code) || 'PIPELINE_FAILURE';
+    const error = new Error((payload && payload.message) || code);
+    error.code = code;
+    error.status = response.status;
+    error.detail = payload ? payload.detail : null;
+    throw error;
+  }
+  return payload;
+}
