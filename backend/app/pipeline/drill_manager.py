@@ -17,6 +17,8 @@ from pydantic import ValidationError
 DRILLS_PATH = Path(__file__).resolve().parents[3] / "data" / "micro_drills.json"
 
 # Fields belonging to the public DrillUnit contract (api.md section 4).
+# The three *_label/description/tags fields are optional extensions; entries
+# without them stay valid, so older configuration files remain compatible.
 _CONTRACT_FIELDS = {
     "id",
     "name",
@@ -24,6 +26,9 @@ _CONTRACT_FIELDS = {
     "pass_criteria",
     "related_sub_skill",
     "scaffold_level",
+    "skill_label",
+    "focus_description",
+    "recommend_tags",
 }
 
 
@@ -42,6 +47,14 @@ def _normalized_entry(entry: dict[str, Any]) -> dict[str, Any]:
         normalized["related_sub_skill"] = (
             entry.get("sub_skill_id") or entry.get("related_diagnosis_sub_skill")
         )
+    # recommend_tags must be a list of strings; drop malformed values instead
+    # of failing the whole drill list, so old/partial configs stay loadable.
+    tags = normalized.get("recommend_tags")
+    if tags is not None:
+        if isinstance(tags, list) and all(isinstance(tag, str) for tag in tags):
+            normalized["recommend_tags"] = tags
+        else:
+            normalized.pop("recommend_tags", None)
     return normalized
 
 

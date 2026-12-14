@@ -194,6 +194,12 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | `pass_criteria` | str | 通过标准（可检查的一句话） |
 | `related_sub_skill` | str | 关联子技能编号（原 `subskill_ids`，v1.2 改为单值字段） |
 | `scaffold_level` | enum | `L1` \| `L2` \| `L3` \| `L4` |
+| `skill_label` | str \| null | 可选：技能标签，如 `B4 · 填充词拦截（减少 um/uh）`；旧配置缺省为 null |
+| `focus_description` | str \| null | 可选：一句话说明练什么、怎么练；旧配置缺省为 null |
+| `recommend_tags` | list[str] \| null | 可选：问题关键词标签，供历史问题匹配推荐，如 `["filler","um","uh"]`；缺省为 null |
+| `recommend_reason` | str \| null | 可选：仅 `GET /training/today` 对推荐卡片填充，`GET /drills` 为 null |
+
+> 以上四个可选字段为 HTTP 层扩展，不属于契约第 4 节 `schemas.py` 核心模型；缺失时按 null 处理，向后兼容旧客户端。
 
 **错误码**：`PIPELINE_FAILURE`
 
@@ -207,16 +213,24 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
       "name": "One-sentence thesis",
       "duration_sec": 60,
       "pass_criteria": "State one thesis in under 15 seconds with no filler word.",
-      "related_sub_skill": "skill-0001",
-      "scaffold_level": "L1"
+      "related_sub_skill": "B4",
+      "scaffold_level": "L1",
+      "skill_label": "B4 · 填充词拦截（减少 um/uh）",
+      "focus_description": "练把 um/uh 换成短停顿，录一遍并回听确认没有填充词。",
+      "recommend_tags": ["filler", "um", "uh"],
+      "recommend_reason": null
     },
     {
       "id": "drill-0002",
       "name": "Pause drill",
       "duration_sec": 45,
       "pass_criteria": "Replace at least two fillers with a 0.5 second pause.",
-      "related_sub_skill": "skill-0002",
-      "scaffold_level": "L2"
+      "related_sub_skill": "B3",
+      "scaffold_level": "L2",
+      "skill_label": "B3 · 停顿插入与时长控制",
+      "focus_description": "练在标记处插入 0.3—0.8 秒短停顿并回听确认。",
+      "recommend_tags": ["pause", "pausing", "prosody"],
+      "recommend_reason": null
     }
   ]
 }
@@ -322,7 +336,10 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | `session_id` | str | 示例 `sess-0001` |
 | `drills` | list[DrillUnit] | 2—3 个微练习，结构同第 4 节 |
 | `integration_task` | DrillUnit \| null | 可选整合任务；高焦虑（4—5）时为 null |
-| `reason` | str | 聚合理由，字符串 |
+| `reason` | str | 整体推荐依据；有历史问题时说明命中的常见问题，无历史时为「暂无历史常见问题，按当前掌握状态与复习队列推荐」 |
+| `drills[].recommend_reason` | str \| null | 单卡推荐理由（DrillUnit 可选字段），如「根据近期常见问题：填充词密集、长停顿，优先推荐」；未被历史问题命中的卡片为 null |
+
+**调度规则**（由管线实现）：高焦虑（4—5）时仅从 `L1`/`L2` 中选择且 `integration_task=null`；其余按「历史高频问题匹配 `recommend_tags`/`related_sub_skill` → `SkillState` 状态优先级（needs_review > not_started > practicing > mastered）与最近失败/低分」排序，取前 2—3 个。历史问题来自 `/diagnose` 成功后在内存记录的诊断关键词，不保存原始音频。
 
 **错误码**：`BAD_SCENARIO_PARAMS` / `SCHEMA_VALIDATION_ERROR` / `PIPELINE_FAILURE`
 
@@ -337,19 +354,27 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
       "name": "One-sentence thesis",
       "duration_sec": 60,
       "pass_criteria": "State one thesis in under 15 seconds with no filler word.",
-      "related_sub_skill": "skill-0001",
-      "scaffold_level": "L1"
+      "related_sub_skill": "B4",
+      "scaffold_level": "L1",
+      "skill_label": "B4 · 填充词拦截（减少 um/uh）",
+      "focus_description": "练把 um/uh 换成短停顿并回听确认。",
+      "recommend_tags": ["filler", "um", "uh"],
+      "recommend_reason": "根据近期常见问题：填充词密集，优先推荐"
     },
     {
       "id": "drill-0002",
       "name": "Pause drill",
       "duration_sec": 45,
       "pass_criteria": "Replace at least two fillers with a 0.5 second pause.",
-      "related_sub_skill": "skill-0002",
-      "scaffold_level": "L2"
+      "related_sub_skill": "B3",
+      "scaffold_level": "L2",
+      "skill_label": "B3 · 停顿插入与时长控制",
+      "focus_description": "练在标记处插入短停顿并回听确认。",
+      "recommend_tags": ["pause", "pausing", "prosody"],
+      "recommend_reason": "根据近期常见问题：长停顿，优先推荐"
     }
   ],
   "integration_task": null,
-  "reason": "High anxiety reported (5); full speech task removed."
+  "reason": "高焦虑（5），仅选 L1/L2 微练习并移除完整演讲任务；近期常见问题：填充词密集、长停顿。"
 }
 ```

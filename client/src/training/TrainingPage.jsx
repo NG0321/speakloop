@@ -154,9 +154,21 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
         <h3>{drill.name}</h3>
         <span className="tp-level">{drill.scaffold_level}</span>
       </div>
+      {drill.recommend_reason ? (
+        <div className="tp-recommend">
+          <span className="tp-recommend-badge">为你推荐</span>
+          <span className="tp-recommend-reason">{drill.recommend_reason}</span>
+        </div>
+      ) : null}
       <p className="tp-meta">
         预计 {drill.duration_sec} 秒 · 关联技能 <code>{drill.related_sub_skill}</code>
       </p>
+      {drill.skill_label ? (
+        <p className="tp-skill-label">{drill.skill_label}</p>
+      ) : null}
+      {drill.focus_description ? (
+        <p className="tp-focus">{drill.focus_description}</p>
+      ) : null}
       <p className="tp-criteria">通过标准：{drill.pass_criteria}</p>
       <p className="tp-ref">
         单元编号 <code>{drill.id}</code>（提交路径参数）
@@ -320,8 +332,17 @@ export default function TrainingPage({
               <ul className="tp-today-list">
                 {todayDrills.map((drill) => (
                   <li key={drill.id}>
-                    <span>{drill.name}</span>
+                    <span className="tp-today-name">{drill.name}</span>
+                    {drill.recommend_reason ? (
+                      <span className="tp-recommend-badge">为你推荐</span>
+                    ) : null}
+                    {drill.skill_label ? (
+                      <span className="tp-skill-label">{drill.skill_label}</span>
+                    ) : null}
                     <span className="tp-meta">预计 {drill.duration_sec} 秒 · {drill.scaffold_level}</span>
+                    {drill.recommend_reason ? (
+                      <span className="tp-recommend-reason">{drill.recommend_reason}</span>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -43,6 +43,12 @@ from .pipeline.auto_judge import (
 from .pipeline.content_diagnosis import diagnose_content
 from .pipeline.drill_manager import load_drills
 from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
+from .pipeline.recommender import (
+    describe_issues,
+    issue_frequencies,
+    record_history,
+    score_drills,
+)
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +85,9 @@ SESSION_META_CONTEXT: dict[str, dict[str, Any]] = {}
 # Latest numeric features per session, produced by POST /diagnose. Only computed
 # metrics are cached - never the raw audio bytes. Consumed by auto judge submit.
 AUTO_JUDGE_CONTEXT: dict[str, dict[str, Any]] = {}
+# Recency-ordered diagnosis facts used only for drill recommendation. Each
+# entry holds dimension/sub_skill/severity + extracted text tags - no audio.
+DIAGNOSIS_HISTORY: list[dict[str, Any]] = []
 PLACEHOLDER_TIMESTAMP = "2026-01-01T00:00:00Z"
 _STATUS_PRIORITY = {
     "needs_review": 0,
@@ -200,6 +209,13 @@ class DrillUnit(_HttpModel):
     pass_criteria: str = Field(min_length=1)
     related_sub_skill: str = Field(min_length=1)
     scaffold_level: ScaffoldLevel
+    # Optional HTTP-layer extensions (api.md section 4). Not part of the
+    # contract core in schemas.py; older clients may omit them.
+    skill_label: str | None = None
+    focus_description: str | None = None
+    recommend_tags: list[str] | None = None
+    # Filled only on /training/today for the drills actually recommended.
+    recommend_reason: str | None = None
 
 
 class DrillListResponse(_HttpModel):
@@ -303,17 +319,9 @@ def _skill_status(skill_id: str) -> str:
 
 
 def _prioritize_drills(drills: list[DrillUnit]) -> list[DrillUnit]:
-    """Order drills by skill status, shuffling inside each priority bucket."""
-    buckets: dict[int, list[DrillUnit]] = {}
-    for drill in drills:
-        priority = _STATUS_PRIORITY.get(_skill_status(drill.related_sub_skill), 4)
-        buckets.setdefault(priority, []).append(drill)
-    ordered: list[DrillUnit] = []
-    for priority in sorted(buckets):
-        group = buckets[priority][:]
-        random.shuffle(group)
-        ordered.extend(group)
-    return ordered
+    """Order drills by history-based recommendation score (high first)."""
+    scored = score_drills(drills, DIAGNOSIS_HISTORY, SKILL_STATES, FAIL_COUNTS)
+    return [drill for _, drill in scored]
 
 
 def _coerce_words(raw: Any) -> list[Word]:
@@ -536,7 +544,7 @@ async def diagnose(
     }
 
     try:
-        return await _run_diagnosis_pipeline(
+        result = await _run_diagnosis_pipeline(
             session_id,
             reference_text,
             scenario,
@@ -554,6 +562,11 @@ async def diagnose(
             "Diagnosis pipeline failed; use the contract fallback result.",
             {"reason": str(exc)},
         ) from exc
+
+    # Successful diagnosis: remember only categorical facts + text tags for
+    # later drill recommendation. No raw audio/transcript is persisted.
+    record_history(DIAGNOSIS_HISTORY, result.items, session_id)
+    return result
 
 
 @app.get("/skills", response_model=SkillStateListResponse)
@@ -704,7 +717,6 @@ async def training_today(
             )
         selected = pool[:3]
         integration_task = None
-        reason = "High anxiety reported; only L1/L2 drills selected and integration task removed."
     else:
         if len(ordered) < 2:
             raise ApiError(
@@ -715,7 +727,26 @@ async def training_today(
         selected = ordered[:2]
         remaining = ordered[2:]
         integration_task = random.choice(remaining) if remaining else None
-        reason = "Routine schedule; drills prioritized by skill state."
+
+    # Per-card recommendation reasons from matched history tags. A card with
+    # no matching issue keeps recommend_reason=null (field is optional).
+    top_issues = issue_frequencies(DIAGNOSIS_HISTORY)
+    top_tags = {tag for tag, _ in top_issues}
+    for drill in selected:
+        tags = drill.recommend_tags or []
+        matched = [tag for tag in tags if tag in top_tags]
+        if matched:
+            drill.recommend_reason = f"根据近期常见问题：{describe_issues(matched)}，优先推荐"
+
+    prefix = (
+        f"高焦虑（{anxiety_before}），仅选 L1/L2 微练习并移除完整演讲任务；"
+        if high_anxiety
+        else "按历史常见问题与掌握状态排序，安排今日微练习；"
+    )
+    if top_issues:
+        reason = prefix + "近期常见问题：" + describe_issues([tag for tag, _ in top_issues]) + "。"
+    else:
+        reason = "暂无历史常见问题，按当前掌握状态与复习队列推荐。"
 
     return TrainingTodayResponse(
         session_id=sid,

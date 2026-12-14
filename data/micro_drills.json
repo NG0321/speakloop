@@ -5,7 +5,10 @@
     "duration_sec": 60,
     "pass_criteria": "重录后该句填充词数为 0，且每条命中都带 time_range。",
     "related_sub_skill": "B4",
-    "scaffold_level": "L2"
+    "scaffold_level": "L2",
+    "skill_label": "B4 · 填充词拦截（减少 um/uh）",
+    "focus_description": "练把 um/uh 换成短停顿：选一句 8—12 词英文，标出容易卡壳的位置，录一遍在该处停 0.5 秒，回听确认没有填充词。",
+    "recommend_tags": ["filler", "um", "uh"]
   },
   {
     "id": "drill-0002",
@@ -13,7 +16,10 @@
     "duration_sec": 45,
     "pass_criteria": "完成不少于 5 次跟读尝试，系统记录每次时间戳。",
     "related_sub_skill": "B1",
-    "scaffold_level": "L1"
+    "scaffold_level": "L1",
+    "skill_label": "B1 · 最小对立对辨音（think / sink）",
+    "focus_description": "练区分最小对立对：听 think/sink 等成对词，先跟读 5 遍再各录一遍，回听确认词首摩擦音到位。",
+    "recommend_tags": ["pronunciation", "minimal_pair", "consonant"]
   },
   {
     "id": "drill-0003",
@@ -21,7 +27,10 @@
     "duration_sec": 60,
     "pass_criteria": "选中的重音词与参考重音词一致，且完成 3 遍跟读。",
     "related_sub_skill": "B2",
-    "scaffold_level": "L2"
+    "scaffold_level": "L2",
+    "skill_label": "B2 · 单句重音定位（标出重读词）",
+    "focus_description": "练标记并重读关键词：选一句标出 1 个重读词，先跟读 3 遍再整句录一遍，回听确认重音落在标记词上。",
+    "recommend_tags": ["word_stress", "stress", "prosody"]
   },
   {
     "id": "drill-0004",
@@ -29,7 +38,10 @@
     "duration_sec": 45,
     "pass_criteria": "标记处静默时长在 0.3 至 0.8 秒之间，且全句停顿标记不超过 1 处。",
     "related_sub_skill": "B3",
-    "scaffold_level": "L2"
+    "scaffold_level": "L2",
+    "skill_label": "B3 · 停顿插入与时长控制",
+    "focus_description": "练在标记处插入短停顿：把句子标出 1 处停顿点，录一遍控制在 0.3—0.8 秒静默，回听确认全句停顿不超过 1 处。",
+    "recommend_tags": ["pause", "pausing", "prosody"]
   },
   {
     "id": "drill-0005",
@@ -37,7 +49,10 @@
     "duration_sec": 90,
     "pass_criteria": "落在目标上下 20% 内的窗口占比不低于 80%。",
     "related_sub_skill": "B5",
-    "scaffold_level": "L3"
+    "scaffold_level": "L3",
+    "skill_label": "B5 · 语速稳态控制（WPM 窗口）",
+    "focus_description": "练把语速稳在目标区间：选一句按目标 WPM 跟读，分段录 3 遍，回听确认落在目标上下 20% 的窗口占比达 80%。",
+    "recommend_tags": ["speech_rate", "wpm", "pace"]
   },
   {
     "id": "drill-0006",
@@ -45,6 +60,9 @@
     "duration_sec": 30,
     "pass_criteria": "空位恰好 1 处，填完后首句总词数不超过 15，完成 2 遍朗读。",
     "related_sub_skill": "A2",
-    "scaffold_level": "L2"
+    "scaffold_level": "L2",
+    "skill_label": "A2 · 钩子句填空（首句结构）",
+    "focus_description": "练首句钩子填空：给首句留 1 个空位，自己填词使总词数不超过 15，朗读 2 遍并回听首句是否清楚。",
+    "recommend_tags": ["content", "coverage", "hook"]
   }
 ]
