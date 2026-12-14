@@ -265,6 +265,28 @@
   margin-top: 10px;
 }
 
+/* Primary auto-practice recording action. */
+.tp-page .tp-auto-btn {
+  width: 100%;
+  background: #1f8a4c;
+}
+
+.tp-page .tp-auto-btn:disabled {
+  background: #6f9c80;
+}
+
+.tp-dev-only {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--tp-line);
+  font-size: 12px;
+  color: var(--tp-muted);
+}
+
+.tp-dev-only summary {
+  cursor: pointer;
+}
+
 @media (max-width: 360px) {
   .tp-matrix { grid-template-columns: 1fr; }
 }

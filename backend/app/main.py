@@ -18,7 +18,7 @@ from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .schemas import (
@@ -32,6 +32,14 @@ from .schemas import (
     Word,
 )
 from .pipeline.audio_features import extract_audio_features, AudioFeatureError
+from .pipeline.auto_judge import (
+    BenchmarkError,
+    build_comparison_item,
+    compute_metrics,
+    judge,
+    load_benchmarks,
+    select_benchmark,
+)
 from .pipeline.content_diagnosis import diagnose_content
 from .pipeline.drill_manager import load_drills
 from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
@@ -68,6 +76,9 @@ ANONYMOUS_SESSION_RE = re.compile(r"^sess-[A-Za-z0-9_-]+$")
 SKILL_STATES: dict[str, SkillState] = {}
 FAIL_COUNTS: dict[str, int] = {}
 SESSION_META_CONTEXT: dict[str, dict[str, Any]] = {}
+# Latest numeric features per session, produced by POST /diagnose. Only computed
+# metrics are cached - never the raw audio bytes. Consumed by auto judge submit.
+AUTO_JUDGE_CONTEXT: dict[str, dict[str, Any]] = {}
 PLACEHOLDER_TIMESTAMP = "2026-01-01T00:00:00Z"
 _STATUS_PRIORITY = {
     "needs_review": 0,
@@ -197,8 +208,18 @@ class DrillListResponse(_HttpModel):
 
 class DrillSubmitRequest(_HttpModel):
     session_id: str = Field(min_length=1)
-    passed: bool
+    # Manual mode: passed is supplied by the client. Auto mode: omitted and the
+    # backend derives it from cached audio features + a benchmark.
+    passed: bool | None = None
     metrics: dict[str, Any] | None = None
+    auto_judge: bool = False
+    benchmark_id: str | None = None
+
+    @model_validator(mode="after")
+    def check_manual_passed(self) -> "DrillSubmitRequest":
+        if not self.auto_judge and self.passed is None:
+            raise ValueError("passed is required when auto_judge is false")
+        return self
 
 
 class DrillSubmitResponse(_HttpModel):
@@ -207,6 +228,11 @@ class DrillSubmitResponse(_HttpModel):
     skill_state: SkillState
     degraded: bool
     reason: str
+    auto_judge: bool = False
+    score: float | None = Field(default=None, ge=0.0, le=1.0)
+    passed: bool | None = None
+    reasons: list[str] | None = None
+    benchmark_id: str | None = None
 
 
 class TrainingTodayResponse(_HttpModel):
@@ -432,6 +458,23 @@ async def _run_diagnosis_pipeline(
         skill_states = []
         overall = "L4"
 
+    # Auto-judge standard-sample comparison. The suggestion is produced by
+    # auto_judge.build_comparison_item, which routes text through the single
+    # forbidden-word list and the 5.3 fallback template. A failure here never
+    # breaks the primary diagnosis.
+    try:
+        benchmark = select_benchmark(load_benchmarks())
+        judge_metrics = compute_metrics(features, reference_text)
+        verdict = judge(judge_metrics, benchmark)
+        comparison = build_comparison_item(
+            verdict, judge_metrics, benchmark, sub_skill="skill-0002"
+        )
+        comparison.id = f"diag-{len(items) + 1:04d}"
+        if comparison.id not in {item.id for item in items}:
+            items.append(comparison)
+    except Exception:
+        log.info("Auto judge comparison item was not available.", exc_info=True)
+
     return DiagnosisResult(
         session_meta=SessionMeta(
             session_id=session_id,
@@ -484,6 +527,13 @@ async def diagnose(
 
     await file.seek(0)
     audio_bytes = await file.read()
+
+    # Cache only numeric features for a later auto-judge submit. Raw audio
+    # bytes are never persisted and are released when this request ends.
+    AUTO_JUDGE_CONTEXT[session_id] = {
+        "features": features,
+        "reference_text": reference_text,
+    }
 
     try:
         return await _run_diagnosis_pipeline(
@@ -540,16 +590,56 @@ async def submit_drill(
     attempts = (previous.attempts if previous is not None else 0) + 1
     next_review = previous.next_review if previous is not None else PLACEHOLDER_TIMESTAMP
 
-    if payload.passed:
+    # Auto mode derives passed/score on the backend from cached numeric
+    # features and a benchmark; the client never supplies passed here.
+    auto_score: float | None = None
+    auto_reasons: list[str] | None = None
+    auto_benchmark_id: str | None = None
+    if payload.auto_judge:
+        context = AUTO_JUDGE_CONTEXT.get(payload.session_id)
+        if context is None or context.get("features") is None:
+            raise ApiError(
+                400,
+                "INVALID_REQUEST",
+                "No audio features for this session; upload audio via POST /diagnose first.",
+            )
+        try:
+            benchmark = select_benchmark(
+                load_benchmarks(),
+                category=payload.benchmark_id or None,
+                benchmark_id=payload.benchmark_id,
+            )
+            metrics = compute_metrics(context["features"], context["reference_text"])
+            verdict = judge(metrics, benchmark)
+            # Validate the generated OIS suggestion against the single
+            # forbidden-word list; fallback template applies when it hits.
+            build_comparison_item(
+                verdict, metrics, benchmark, sub_skill=skill_id
+            )
+        except BenchmarkError as exc:
+            raise ApiError(
+                500,
+                "PIPELINE_FAILURE",
+                "Auto judge benchmark is unavailable.",
+                {"reason": str(exc)},
+            ) from exc
+        decided_passed = verdict.passed
+        auto_score = verdict.score
+        auto_reasons = list(verdict.reasons)
+        auto_benchmark_id = verdict.benchmark_id
+    else:
+        decided_passed = bool(payload.passed)
+
+    if decided_passed:
         status = "mastered"
         mastered = True
-        last_score = 1.0
+        last_score = auto_score if auto_score is not None else 1.0
         FAIL_COUNTS[skill_id] = 0
         degraded = False
         reason = "Drill passed; skill marked as mastered."
     else:
         fail_count = FAIL_COUNTS.get(skill_id, 0) + 1
-        last_score = 0.0
+        last_score = auto_score if auto_score is not None else 0.0
         if fail_count >= 2:
             status = "needs_review"
             mastered = False
@@ -573,12 +663,21 @@ async def submit_drill(
         last_score=last_score,
     )
     SKILL_STATES[skill_id] = state
+    verdict_summary = ""
+    if payload.auto_judge and auto_reasons:
+        verdict_summary = " " + " ".join(auto_reasons[:3])
+
     return DrillSubmitResponse(
         session_id=payload.session_id,
         drill_id=drill_id,
         skill_state=state,
         degraded=degraded,
-        reason=reason,
+        reason=reason + verdict_summary,
+        auto_judge=payload.auto_judge,
+        score=auto_score,
+        passed=decided_passed,
+        reasons=auto_reasons,
+        benchmark_id=auto_benchmark_id,
     )
 
 

@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { postDiagnose, DEFAULT_SCENARIO_PARAMS } from '../api/diagnose.js';
+import { WavRecorder, MIN_RECORD_SECONDS } from '../audio/wavRecorder.js';
+import { submitDrill } from '../api/training.js';
 
 /**
  * Training page: micro drill list, four-colour mastery matrix, today aggregate.
  *
- * Pure rendering of the four api.md endpoints' responses. Every contract field
- * is shown verbatim; statuses and scores are never inferred or recomputed here.
- * The only local state is UI state plus the skill_state refresh described in
- * docs/client_field_map.md section 5.3.
+ * Pure rendering of the api.md endpoint responses. Every contract field is
+ * shown verbatim; statuses and scores are never inferred or recomputed here.
+ * The auto-practice recorder uploads WAV audio to POST /diagnose, then submits
+ * an auto_judge request so the backend decides pass/fail from cached numeric
+ * features. No raw audio or video is stored locally after the request.
  */
 
 // docs/client_field_map.md section 5.5: only two colours are frozen by the
@@ -19,6 +23,18 @@ const STATUS_CELL_CLASS = Object.freeze({
   not_started: 'tp-cell-neutral-a',
   practicing: 'tp-cell-neutral-b',
 });
+
+const RECORD_PHASE_LABEL = Object.freeze({
+  idle: '开始练习录音',
+  requesting: '申请麦克风…',
+  recording: '停止并自动测评',
+  uploading: '自动测评中…',
+  done: '再录一次',
+  failed: '重试录音',
+});
+
+const SESSION_ID = 'sess-0001';
+const REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
 
 function cellClass(status) {
   return STATUS_CELL_CLASS[status] || 'tp-cell-neutral-a';
@@ -34,7 +50,104 @@ function formatScore(score) {
   return typeof score === 'number' ? score.toFixed(2) : '—';
 }
 
-function DrillCard({ drill, busy, onSubmit }) {
+function upsertLocal(items, updated) {
+  if (!updated) return items;
+  const index = items.findIndex((item) => item.skill_id === updated.skill_id);
+  return index === -1
+    ? [...items, updated]
+    : items.map((item) => (item.skill_id === updated.skill_id ? updated : item));
+}
+
+/**
+ * One drill's auto-practice recorder. Owns its WavRecorder instance so two
+ * cards never share a microphone stream. Recording stays in memory only.
+ */
+function useAutoPractice({ drillId, onResult, onError }) {
+  const recorderRef = useRef(null);
+  const [phase, setPhase] = useState('idle');
+
+  const stopAndSubmit = useCallback(
+    async (recorder) => {
+      setPhase('uploading');
+      const { blob, durationSec } = recorder.stop();
+      recorderRef.current = null;
+      if (!blob || durationSec < MIN_RECORD_SECONDS) {
+        setPhase('failed');
+        onError('录音太短（需至少 0.5 秒），请重录。');
+        return;
+      }
+      try {
+        // Step 1: upload audio once; the backend caches numeric features only.
+        await postDiagnose({
+          blob,
+          sessionId: SESSION_ID,
+          referenceText: REFERENCE_TEXT,
+          scenarioParams: DEFAULT_SCENARIO_PARAMS,
+        });
+        // Step 2: backend auto judge decides passed/score from the cached features.
+        const response = await submitDrill({
+          drillId,
+          sessionId: SESSION_ID,
+          autoJudge: true,
+        });
+        setPhase('done');
+        onResult(response);
+      } catch (error) {
+        setPhase('failed');
+        onError(error && error.message ? error.message : '自动测评失败，请重试。');
+      }
+    },
+    [drillId, onError, onResult],
+  );
+
+  const toggle = useCallback(async () => {
+    if (phase === 'uploading' || phase === 'requesting') return;
+    if (recorderRef.current) {
+      await stopAndSubmit(recorderRef.current);
+      return;
+    }
+    setPhase('requesting');
+    const recorder = new WavRecorder();
+    try {
+      await recorder.start({
+        onLimitReached: () => {
+          if (recorderRef.current) stopAndSubmit(recorderRef.current);
+        },
+      });
+      recorderRef.current = recorder;
+      setPhase('recording');
+    } catch (error) {
+      recorder.cancel();
+      setPhase('failed');
+      const name = error && error.name ? error.name : '';
+      onError(
+        name === 'NotAllowedError'
+          ? '麦克风权限被拒绝，请在地址栏允许后重试。'
+          : '无法开始录音，请检查麦克风权限后重试。',
+      );
+    }
+  }, [phase, onError, stopAndSubmit]);
+
+  useEffect(
+    () => () => {
+      if (recorderRef.current) {
+        recorderRef.current.cancel();
+        recorderRef.current = null;
+      }
+    },
+    [],
+  );
+
+  return { phase, toggle };
+}
+
+function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo }) {
+  const { phase, toggle } = useAutoPractice({
+    drillId: drill.id,
+    onResult: onAutoResult,
+    onError: onAutoError,
+  });
+
   return (
     <article className="tp-drill">
       <div className="tp-drill-head">
@@ -48,19 +161,43 @@ function DrillCard({ drill, busy, onSubmit }) {
       <p className="tp-ref">
         单元编号 <code>{drill.id}</code>（提交路径参数）
       </p>
-      <div className="tp-buttons">
-        <button type="button" disabled={busy} onClick={() => onSubmit(drill.id, true)}>
-          过关
-        </button>
-        <button
-          type="button"
-          className="tp-secondary"
-          disabled={busy}
-          onClick={() => onSubmit(drill.id, false)}
-        >
-          没过
-        </button>
-      </div>
+      {isDemo ? (
+        <p className="tp-meta">演示模式不发起真实录音测评；请从录音页用真实接口打开训练页。</p>
+      ) : (
+        <>
+          <div className="tp-buttons">
+            <button
+              type="button"
+              className="tp-auto-btn"
+              disabled={busy || phase === 'uploading' || phase === 'requesting'}
+              onClick={toggle}
+            >
+              {RECORD_PHASE_LABEL[phase]}
+            </button>
+          </div>
+          <p className="tp-meta">
+            录完自动上传测评，通过/未通过由后端判定，无需手动点选。
+          </p>
+        </>
+      )}
+      {!isDemo ? (
+        <details className="tp-dev-only">
+          <summary>开发调试入口：手动过关 / 没过（DEV-ONLY）</summary>
+          <div className="tp-buttons">
+            <button type="button" disabled={busy} onClick={() => onSubmit(drill.id, true)}>
+              过关
+            </button>
+            <button
+              type="button"
+              className="tp-secondary"
+              disabled={busy}
+              onClick={() => onSubmit(drill.id, false)}
+            >
+              没过
+            </button>
+          </div>
+        </details>
+      ) : null}
     </article>
   );
 }
@@ -110,16 +247,7 @@ export default function TrainingPage({
       const response = await onSubmit(drillId, passed);
       const updated = response && response.skill_state;
       if (updated) {
-        // Upsert instead of map-only replace: the initial GET /skills may be
-        // empty, so a just-practised skill must be appended, not silently lost.
-        // The parent mirrors the same upsert so data stays the single source;
-        // this local update gives immediate feedback before the parent refresh.
-        setSkills((current) => {
-          const index = current.findIndex((item) => item.skill_id === updated.skill_id);
-          return index === -1
-            ? [...current, updated]
-            : current.map((item) => (item.skill_id === updated.skill_id ? updated : item));
-        });
+        setSkills((current) => upsertLocal(current, updated));
       }
       const parts = [];
       if (response && response.reason) parts.push(response.reason);
@@ -131,6 +259,33 @@ export default function TrainingPage({
       setBusyId(null);
     }
   };
+
+  // Called by the auto-practice recorder after /diagnose + auto submit succeed.
+  // The response fields come straight from the backend; no local verdict is made.
+  const handleAutoResult = useCallback(
+    async (response) => {
+      const updated = response && response.skill_state;
+      if (updated) setSkills((current) => upsertLocal(current, updated));
+      if (onRefresh) {
+        try {
+          await onRefresh();
+        } catch (error) {
+          // Non-fatal: the returned skill_state already refreshed the cell.
+        }
+      }
+      const passed = response && response.passed === true;
+      const score = response && typeof response.score === 'number' ? `（得分 ${formatScore(response.score)}）` : '';
+      const degraded = response && response.degraded === true ? ' 已降级，降一级再试。' : '';
+      setNotice(
+        `系统自动判定：${passed ? '通过' : '未通过'}${score}。${degraded}`,
+      );
+    },
+    [onRefresh],
+  );
+
+  const handleAutoError = useCallback((message) => {
+    setNotice(message);
+  }, []);
 
   return (
     <main className="tp-page">
@@ -232,7 +387,7 @@ export default function TrainingPage({
         </p>
       </section>
 
-      {/* api.md section 4: GET /drills list; section 5 submit buttons. */}
+      {/* api.md section 4 + 5: drill list, auto-practice recorder, manual dev entry. */}
       <section className="tp-card">
         <h2>微练习列表</h2>
         {drills.length === 0 ? (
@@ -245,14 +400,18 @@ export default function TrainingPage({
                 drill={drill}
                 busy={busyId === drill.id}
                 onSubmit={handleSubmit}
+                onAutoResult={handleAutoResult}
+                onAutoError={handleAutoError}
+                isDemo={isDemo}
               />
             ))}
           </div>
         )}
         <p className="tp-legend">
-          「过关 / 没过」对应 <code>POST /drills/&#123;drill_id&#125;/submit</code> 的{' '}
-          <code>passed</code> 布尔值；返回的 <code>skill_state</code> 刷新矩阵格子，
-          <code>degraded</code> 为真时显示降级提示。
+          「开始练习录音」录完自动上传 <code>POST /diagnose</code>，再以{' '}
+          <code>auto_judge=true</code> 提交 <code>POST /drills/&#123;drill_id&#125;/submit</code>；
+          通过/未通过由后端根据音频特征与标准样例判定，客户端只读展示返回的 <code>passed</code> 与 <code>score</code>。
+          手动过关/没过折叠为开发调试入口，不作为主流程。
         </p>
       </section>
     </main>

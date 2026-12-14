@@ -67,11 +67,18 @@ export function fetchTrainingToday({ sessionId, anxietyBefore, signal } = {}) {
   });
 }
 
-// api.md section 5: path drill_id; body session_id (required), passed (bool,
-// required). metrics is optional and only sent when explicitly supplied by the
-// caller - the client never invents metric keys.
-export function submitDrill({ drillId, sessionId, passed, metrics, signal }) {
-  const body = { session_id: sessionId, passed };
+// api.md section 5: path drill_id; body session_id (required).
+// Manual mode sends passed; auto mode sends auto_judge=true and omits passed so
+// the backend derives it from cached audio features. The client never decides
+// pass/fail and never invents metric keys.
+export function submitDrill({ drillId, sessionId, passed, metrics, autoJudge, benchmarkId, signal }) {
+  const body = { session_id: sessionId };
+  if (autoJudge) {
+    body.auto_judge = true;
+    if (benchmarkId) body.benchmark_id = benchmarkId;
+  } else {
+    body.passed = passed;
+  }
   if (metrics !== undefined && metrics !== null) body.metrics = metrics;
   return requestJson(`/drills/${encodeURIComponent(drillId)}/submit`, {
     method: 'POST',

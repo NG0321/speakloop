@@ -226,7 +226,7 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 
 ## 5. POST /drills/{drill_id}/submit
 
-提交一次微练习结果（是否通过 + 可选指标），返回更新后的 SkillState。
+提交一次微练习结果，返回更新后的 SkillState。支持手动模式与自动测评模式；D3 状态机对两种模式一致。
 
 **路径参数**
 
@@ -239,8 +239,12 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `session_id` | str | 是 | 示例 `sess-0001` |
-| `passed` | bool | 是 |   本次是否通过 |
+| `passed` | bool \| None | 条件 | 手动模式必填（本次是否通过）；自动模式省略 |
 | `metrics` | object \| None | 否 | 指标字典，如 {"wpm": 150, "anxiety_after": 3}；不含真实音频。若客户端传入 anxiety_after（int，1—5），后端需提取并写入对应 SessionMeta 的 anxiety_after 字段 |
+| `auto_judge` | bool | 否 | 默认 `false`；为 `true` 时后端根据音频特征与 benchmark 自动判定，忽略客户端 `passed` |
+| `benchmark_id` | str \| None | 否 | 指定标准样例编号（如 `benchmark-ref-0001`）；不传则按 drill 子技能自动选类目 |
+
+> 约束：`auto_judge=false` 时必须提供 `passed`，否则 400/422；`auto_judge=true` 时不传 `passed`，后端从 `POST /diagnose` 缓存的数值特征判定（未上传音频返回 `INVALID_REQUEST`）。缓存中只有计算后的指标，从不保存原始音频。
 
 **响应字段**
 
@@ -250,17 +254,31 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | `drill_id` | str | 回显 |
 | `skill_state` | SkillState | 更新后的状态，字段见契约 4.4 + 4.4.1 |
 | `degraded` | bool | 本次是否触发降级（连续两次不过关） |
-| `reason` | str | 聚合理由 |
+| `reason` | str | 聚合理由；自动模式附标准样例对比说明 |
+| `auto_judge` | bool | 是否走了自动测评模式 |
+| `score` | float \| None | 自动模式得分 0—1；手动模式为 null |
+| `passed` | bool \| None | 自动模式后端判定结果；手动模式为 null |
+| `reasons` | list[str] \| None | 自动模式对比理由列表（OIS suggestion 在服务端按 5.2/5.3 校验后拼入） |
+| `benchmark_id` | str \| None | 本次采用的标准样例编号 |
 
 **错误码**：`DRILL_NOT_FOUND` / `INVALID_REQUEST` / `SCHEMA_VALIDATION_ERROR` / `PIPELINE_FAILURE`
 
-**示例请求**
+**示例请求（手动模式）**
 
 ```json
 {
   "session_id": "sess-0001",
   "passed": true,
   "metrics": { "wpm": 150, "filler_count": 0 }
+}
+```
+
+**示例请求（自动测评模式）**
+
+```json
+{
+  "session_id": "sess-0001",
+  "auto_judge": true
 }
 ```
 

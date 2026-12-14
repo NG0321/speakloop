@@ -1,0 +1,47 @@
+[
+  {
+    "benchmark_id": "benchmark-ref-0001",
+    "category": "baseline",
+    "target_wpm": 130,
+    "max_filler_density": 2.0,
+    "max_pause_sec": 1.2,
+    "ideal_duration_sec": 12.0,
+    "min_score": 0.6
+  },
+  {
+    "benchmark_id": "benchmark-ref-0002",
+    "category": "fluency",
+    "target_wpm": 135,
+    "max_filler_density": 1.0,
+    "max_pause_sec": 0.9,
+    "ideal_duration_sec": 10.0,
+    "min_score": 0.65
+  },
+  {
+    "benchmark_id": "benchmark-ref-0003",
+    "category": "pronunciation",
+    "target_wpm": 120,
+    "max_filler_density": 2.0,
+    "max_pause_sec": 1.2,
+    "ideal_duration_sec": 15.0,
+    "min_score": 0.6
+  },
+  {
+    "benchmark_id": "benchmark-ref-0004",
+    "category": "prosody",
+    "target_wpm": 125,
+    "max_filler_density": 2.0,
+    "max_pause_sec": 0.7,
+    "ideal_duration_sec": 12.0,
+    "min_score": 0.6
+  },
+  {
+    "benchmark_id": "benchmark-ref-0005",
+    "category": "content",
+    "target_wpm": 130,
+    "max_filler_density": 2.5,
+    "max_pause_sec": 1.5,
+    "ideal_duration_sec": 20.0,
+    "min_score": 0.6
+  }
+]
