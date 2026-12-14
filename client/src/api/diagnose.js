@@ -77,7 +77,12 @@ export async function postDiagnose({
   form.append('session_id', sessionId);
   form.append('reference_text', referenceText);
   form.append('scenario_params', JSON.stringify(scenarioParams));
-  form.append('anxiety_before', String(anxietyBefore));
+  // Only send anxiety_before when a real value exists. Callers that skip it
+  // (e.g. auto-practice) must omit the field, otherwise String(undefined)
+  // becomes "undefined" and the backend int form field fails validation.
+  if (anxietyBefore !== null && anxietyBefore !== undefined) {
+    form.append('anxiety_before', String(anxietyBefore));
+  }
 
   // Let the browser set multipart/form-data with its own boundary.
   const response = await fetch(`${resolveBase()}/diagnose`, {
