@@ -1,0 +1,8 @@
+{
+  "version": "v1.0",
+  "note": "SpeakLoop P1 visual delivery thresholds. Values are ratios in [0, 1]; no personal data or media files are stored.",
+  "min_eye_contact_ratio": 0.6,
+  "max_head_down_ratio": 0.3,
+  "min_gesture_activity": 0.2,
+  "min_expression_variety": 0.25
+}

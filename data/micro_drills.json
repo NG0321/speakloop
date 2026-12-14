@@ -63,6 +63,28 @@
     "scaffold_level": "L2",
     "skill_label": "A2 · 钩子句填空（首句结构）",
     "focus_description": "练首句钩子填空：给首句留 1 个空位，自己填词使总词数不超过 15，朗读 2 遍并回听首句是否清楚。",
-    "recommend_tags": ["content", "coverage", "hook"]
-  }
-]
+      "recommend_tags": ["content", "coverage", "hook"]
+    },
+    {
+      "id": "drill-0007",
+      "name": "三段定点注视法",
+      "duration_sec": 60,
+      "pass_criteria": "Hold eye contact with the camera for 2 seconds at each of 3 marked points and keep head-down glances to 2 or fewer.",
+      "related_sub_skill": "skill-visual-gaze",
+      "scaffold_level": "L2",
+      "skill_label": "眼神交流",
+      "focus_description": "在开场、主体和结尾三个提示点各看向镜头 2 秒，并记录低头次数。",
+      "recommend_tags": ["visual", "gaze", "eye_contact"]
+    },
+    {
+      "id": "drill-0008",
+      "name": "要点句配手势",
+      "duration_sec": 45,
+      "pass_criteria": "Match 2 key points with 1 clear hand gesture each and keep both hands inside the camera frame.",
+      "related_sub_skill": "skill-visual-gesture",
+      "scaffold_level": "L2",
+      "skill_label": "手势表达",
+      "focus_description": "在两条要点句上各配 1 个开放手势，手势停在镜头范围内 1 秒。",
+      "recommend_tags": ["visual", "gesture", "emphasis"]
+    }
+  ]
