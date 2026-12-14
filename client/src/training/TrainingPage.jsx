@@ -240,6 +240,12 @@ export default function TrainingPage({
   const today = data && data.today ? data.today : null;
   const todayDrills = today && Array.isArray(today.drills) ? today.drills : [];
   const integrationTask = today ? today.integration_task : null;
+  // The backend may return a short L1/L2 drill here, so the heading must stay
+  // level-agnostic and never claim this is a full speech.
+  const integrationTitle =
+    integrationTask && integrationTask.scaffold_level === 'L4'
+      ? '整合练习（可选）'
+      : '可选进阶任务';
 
   const handleRefresh = async () => {
     if (!onRefresh) return;
@@ -349,14 +355,14 @@ export default function TrainingPage({
             )}
             {integrationTask ? (
               <div className="tp-integration">
-                <h3>整合任务（完整演讲）</h3>
+                <h3>{integrationTitle}</h3>
                 <p className="tp-meta">
                   {integrationTask.name} · 预计 {integrationTask.duration_sec} 秒 ·{' '}
                   {integrationTask.scaffold_level}
                 </p>
               </div>
             ) : (
-              <p className="tp-empty">本次未安排完整演讲任务（integration_task 为 null）。</p>
+              <p className="tp-empty">本次未安排进阶任务（integration_task 为 null）。</p>
             )}
           </>
         ) : (
