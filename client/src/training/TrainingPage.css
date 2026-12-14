@@ -1,0 +1,260 @@
+/* Training page styles. All selectors are tp- prefixed and scoped to .tp-page
+   so the recording page and the report page keep their own styles. */
+
+.tp-page {
+  --tp-radius: 16px;
+  --tp-ink: #23303b;
+  --tp-muted: #63717d;
+  --tp-surface: #ffffff;
+  --tp-bg: #f2f5f8;
+  --tp-line: #e2e8ee;
+  /* Two frozen colours (verification_checklists.md module 5). */
+  --tp-mastered: #2e7d32;
+  --tp-needs-review: #f9a825;
+  /* Neutral placeholders only; semantic names pending Captain's freeze. */
+  --tp-neutral-a: #8b9bab;
+  --tp-neutral-b: #9a8fa8;
+
+  box-sizing: border-box;
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  background: var(--tp-bg);
+  color: var(--tp-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+.tp-page *,
+.tp-page *::before,
+.tp-page *::after {
+  box-sizing: border-box;
+}
+
+.tp-page button {
+  font: inherit;
+  cursor: pointer;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #2f6fed;
+  color: #fff;
+}
+
+.tp-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tp-page .tp-secondary,
+.tp-page .tp-back {
+  background: #fff;
+  color: #2f6fed;
+  border-color: #c9d8f5;
+}
+
+.tp-page code {
+  font-size: 0.9em;
+  background: #eef2f7;
+  padding: 1px 4px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.tp-header {
+  margin-bottom: 14px;
+}
+
+.tp-header h1 {
+  margin: 12px 0 4px;
+  font-size: 22px;
+}
+
+.tp-header p {
+  margin: 0;
+  color: var(--tp-muted);
+  font-size: 13px;
+}
+
+.tp-demo-banner {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #fff5d9;
+  border: 1px solid #f0d894;
+  color: #7a5b12;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tp-notice {
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+  background: #e8f1ff;
+  border: 1px solid #c6dcff;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tp-card {
+  background: var(--tp-surface);
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-radius);
+  box-shadow: 0 4px 14px rgba(35, 48, 59, 0.06);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.tp-card h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.tp-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.tp-reason {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tp-metric {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.tp-empty {
+  margin: 8px 0;
+  color: var(--tp-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tp-meta {
+  margin: 4px 0;
+  color: var(--tp-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tp-criteria,
+.tp-ref {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tp-today-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.tp-today-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--tp-line);
+  font-size: 14px;
+}
+
+.tp-integration {
+  padding: 12px;
+  border-radius: 12px;
+  background: #eef7ef;
+  border: 1px solid #cfe6d3;
+}
+
+/* Four-colour mastery matrix. Colour comes only from status. */
+.tp-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 12px;
+  border-left: 6px solid var(--tp-neutral-a);
+  background: #f7f9fb;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tp-cell strong {
+  font-size: 15px;
+}
+
+.tp-cell-mastered { border-left-color: var(--tp-mastered); background: #eef7ef; }
+.tp-cell-needs-review { border-left-color: var(--tp-needs-review); background: #fff8e8; }
+.tp-cell-neutral-a { border-left-color: var(--tp-neutral-a); }
+.tp-cell-neutral-b { border-left-color: var(--tp-neutral-b); }
+
+.tp-cell-status {
+  font-weight: 600;
+}
+
+.tp-cell-meta,
+.tp-cell-score {
+  color: var(--tp-muted);
+}
+
+.tp-legend {
+  margin: 12px 0 0;
+  color: var(--tp-muted);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.tp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tp-drill {
+  padding: 14px;
+  border: 1px solid var(--tp-line);
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.tp-drill-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tp-level {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #e8eefc;
+  color: #2f4f9e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tp-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 360px) {
+  .tp-matrix { grid-template-columns: 1fr; }
+}

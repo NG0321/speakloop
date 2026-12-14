@@ -10,6 +10,23 @@ import {
   MIN_RECORD_SECONDS,
   WavRecorder,
 } from './audio/wavRecorder.js';
+import ReportPage from './report/ReportPage.jsx';
+import { MOCK_DIAGNOSIS_RESULT } from './report/mockDiagnosisResult.js';
+import TrainingPage from './training/TrainingPage.jsx';
+import {
+  MOCK_SKILLS_AFTER,
+  MOCK_SUBMIT_DEGRADED,
+  MOCK_SUBMIT_PASSED,
+  MOCK_TRAINING_DATA,
+  MOCK_TRAINING_DATA_LOW,
+} from './training/mockTrainingData.js';
+import {
+  describeTrainingError,
+  fetchDrills,
+  fetchSkills,
+  fetchTrainingToday,
+  submitDrill,
+} from './api/training.js';
 
 // Contract section 9: anonymous placeholder session id, no personal data.
 const SESSION_ID = 'sess-0001';
@@ -56,6 +73,15 @@ export default function App() {
   const [successCount, setSuccessCount] = useState(0);
   const [lastResult, setLastResult] = useState(null);
   const [showJson, setShowJson] = useState(false);
+  // Minimal two-view switch. No router dependency is added; these are local UI
+  // state only, never written into any request or response.
+  const [view, setView] = useState('record');
+  const [reportData, setReportData] = useState(null);
+  const [reportIsDemo, setReportIsDemo] = useState(false);
+  const [trainingData, setTrainingData] = useState(null);
+  const [trainingIsDemo, setTrainingIsDemo] = useState(false);
+  // Local UI snapshot of the previous GET /skills read (D4 read-only compare).
+  const [previousSkills, setPreviousSkills] = useState(null);
 
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
@@ -234,6 +260,82 @@ export default function App() {
     setScenarioParams((current) => ({ ...current, [key]: value }));
   }, []);
 
+  // The report page reads the backend payload verbatim. The demo entry is an
+  // explicit, labelled DEV-ONLY fixture - it never replaces a real response.
+  const openReport = useCallback((payload, isDemo) => {
+    setReportData(payload);
+    setReportIsDemo(Boolean(isDemo));
+    setView('report');
+  }, []);
+
+  const backToRecorder = useCallback(() => {
+    setView('record');
+  }, []);
+
+  // Training page uses the same zero-dependency view switch.
+  const openTraining = useCallback((bundle, isDemo) => {
+    setTrainingData(bundle);
+    setTrainingIsDemo(Boolean(isDemo));
+    setPreviousSkills(null);
+    setView('training');
+  }, []);
+
+  // Live path: read the three GET endpoints; no field is renamed or filled in.
+  const openLiveTraining = useCallback(async () => {
+    setMessage('正在读取 /skills、/drills 与 /training/today…');
+    try {
+      const [skills, drills, today] = await Promise.all([
+        fetchSkills(),
+        fetchDrills(),
+        fetchTrainingToday({ sessionId: SESSION_ID, anxietyBefore }),
+      ]);
+      setTrainingData({ skills, drills, today });
+      setTrainingIsDemo(false);
+      setPreviousSkills(null);
+      setView('training');
+      setMessage('已读取训练页真实数据。');
+    } catch (error) {
+      setMessage(
+        `训练页读取失败：${describeTrainingError(error)}（真实接口不可用时可用演示数据预览）`,
+      );
+    }
+  }, [anxietyBefore]);
+
+  // D4: a second GET /skills read. The old items are kept as a read-only UI
+  // snapshot; no score is computed, compared or turned into a conclusion.
+  const refreshTrainingSkills = useCallback(async () => {
+    const current = trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
+      ? trainingData.skills.items
+      : [];
+    let fresh;
+    if (trainingIsDemo) {
+      fresh = MOCK_SKILLS_AFTER;
+    } else {
+      try {
+        fresh = await fetchSkills();
+      } catch (error) {
+        throw new Error(describeTrainingError(error));
+      }
+    }
+    setPreviousSkills(current);
+    setTrainingData((bundle) => (bundle ? { ...bundle, skills: fresh } : bundle));
+  }, [trainingData, trainingIsDemo]);
+
+  const handleSubmitDrill = useCallback(
+    async (drillId, passed) => {
+      if (trainingIsDemo) {
+        // Explicit static fixtures; the state machine stays on the backend.
+        return passed ? MOCK_SUBMIT_PASSED : MOCK_SUBMIT_DEGRADED;
+      }
+      try {
+        return await submitDrill({ drillId, sessionId: SESSION_ID, passed });
+      } catch (error) {
+        throw new Error(describeTrainingError(error));
+      }
+    },
+    [trainingIsDemo],
+  );
+
   useEffect(
     () => () => {
       clearTimer();
@@ -249,6 +351,30 @@ export default function App() {
   const isRecording = phase === 'recording';
   const isBusy = phase === 'requesting' || phase === 'uploading';
   const canUpload = Boolean(pendingBlob) && !isRecording && !isBusy;
+
+  // All hooks are declared above, so these early returns stay hook-safe.
+  if (view === 'training' && trainingData) {
+    return (
+      <TrainingPage
+        data={trainingData}
+        isDemo={trainingIsDemo}
+        onBack={backToRecorder}
+        onSubmit={handleSubmitDrill}
+        onRefresh={refreshTrainingSkills}
+        previousSkills={previousSkills}
+      />
+    );
+  }
+
+  if (view === 'report' && reportData) {
+    return (
+      <ReportPage
+        data={reportData}
+        isDemo={reportIsDemo}
+        onBack={backToRecorder}
+      />
+    );
+  }
 
   return (
     <main className="page">
@@ -388,6 +514,24 @@ export default function App() {
       <section className="card">
         <h2>后端返回（本页只打印 JSON）</h2>
         <p className="metric">连续拿到后端返回：<strong>{successCount}</strong> 次</p>
+        <div className="buttons">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => openReport(lastResult, false)}
+            disabled={!lastResult}
+          >
+            查看诊断报告
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => openReport(MOCK_DIAGNOSIS_RESULT, true)}
+          >
+            用演示数据预览报告
+          </button>
+        </div>
+        <p className="hint">「演示数据」是写死的开发夹具，仅用于预览报告页渲染，不会代替后端真实返回。</p>
         {lastResult ? (
           <>
             <p className="metric">
@@ -399,11 +543,38 @@ export default function App() {
             {showJson ? (
               <pre className="json">{JSON.stringify(lastResult, null, 2)}</pre>
             ) : null}
-            <p className="hint">完整 JSON 已同时打印到浏览器控制台（F12）。本页不渲染报告页卡片。</p>
+            <p className="hint">完整 JSON 已同时打印到浏览器控制台（F12）。OIS 卡片由报告页单独渲染，本页只打印 JSON。</p>
           </>
         ) : (
           <p className="hint">还没有拿到后端返回。录一段音并上传后，这里会显示返回编号。</p>
         )}
+      </section>
+
+      <section className="card">
+        <h2>训练页</h2>
+        <div className="buttons">
+          <button type="button" className="secondary" onClick={openLiveTraining}>
+            用真实接口打开训练页
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => openTraining(MOCK_TRAINING_DATA, true)}
+          >
+            用演示数据预览训练页
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => openTraining(MOCK_TRAINING_DATA_LOW, true)}
+          >
+            演示数据（低焦虑对照）
+          </button>
+        </div>
+        <p className="hint">
+          「真实接口」读取 GET /skills、GET /drills、GET /training/today；
+          /training/today 的 anxiety_before 取本页上方已采集的自评值。三个「演示」入口均写死并标注 DEV-ONLY。
+        </p>
       </section>
     </main>
   );
