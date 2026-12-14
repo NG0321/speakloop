@@ -28,6 +28,17 @@ import {
   submitDrill,
 } from './api/training.js';
 
+// UI-only helper: upsert one skill_state into a GET /skills items array.
+// Replace an existing skill_id, otherwise append. No contract field is
+// renamed, added or inferred; the item is stored exactly as the server sent it.
+function upsertSkillItem(items, updated) {
+  if (!updated) return items;
+  const index = items.findIndex((item) => item.skill_id === updated.skill_id);
+  return index === -1
+    ? [...items, updated]
+    : items.map((item) => (item.skill_id === updated.skill_id ? updated : item));
+}
+
 // Contract section 9: anonymous placeholder session id, no personal data.
 const SESSION_ID = 'sess-0001';
 const DEFAULT_REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
@@ -323,17 +334,59 @@ export default function App() {
 
   const handleSubmitDrill = useCallback(
     async (drillId, passed) => {
+      // Snapshot the pre-submit /skills items as the D4 read-only baseline.
+      // Nothing is computed or turned into a conclusion here.
+      const before = trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
+        ? trainingData.skills.items
+        : [];
+
+      let response;
       if (trainingIsDemo) {
         // Explicit static fixtures; the state machine stays on the backend.
-        return passed ? MOCK_SUBMIT_PASSED : MOCK_SUBMIT_DEGRADED;
+        response = passed ? MOCK_SUBMIT_PASSED : MOCK_SUBMIT_DEGRADED;
+      } else {
+        try {
+          response = await submitDrill({ drillId, sessionId: SESSION_ID, passed });
+        } catch (error) {
+          throw new Error(describeTrainingError(error));
+        }
       }
-      try {
-        return await submitDrill({ drillId, sessionId: SESSION_ID, passed });
-      } catch (error) {
-        throw new Error(describeTrainingError(error));
+
+      // Immediate update: fold the returned skill_state into the matrix so a
+      // skill that was missing from an initially empty /skills now appears.
+      // data prop change re-seeds TrainingPage even if the refresh below fails.
+      const updated = response && response.skill_state;
+      if (updated) {
+        setPreviousSkills(before);
+        setTrainingData((bundle) => {
+          if (!bundle) return bundle;
+          const current = bundle.skills && Array.isArray(bundle.skills.items)
+            ? bundle.skills.items
+            : [];
+          return {
+            ...bundle,
+            skills: { ...bundle.skills, items: upsertSkillItem(current, updated) },
+          };
+        });
       }
+
+      // Authoritative refresh: re-read GET /skills after a successful submit so
+      // the whole matrix reflects the backend list. Keep the pre-submit items
+      // as the comparison baseline. A failed refresh is non-fatal because the
+      // upsert above already updated the matrix from the submit response.
+      if (!trainingIsDemo) {
+        try {
+          const fresh = await fetchSkills();
+          setPreviousSkills(before);
+          setTrainingData((bundle) => (bundle ? { ...bundle, skills: fresh } : bundle));
+        } catch (error) {
+          // Non-fatal: the returned skill_state upsert already refreshed the cell.
+        }
+      }
+
+      return response;
     },
-    [trainingIsDemo],
+    [trainingIsDemo, trainingData],
   );
 
   useEffect(

@@ -78,9 +78,11 @@ export default function TrainingPage({
   const [busyId, setBusyId] = useState(null);
 
   // Re-seed the matrix whenever the parent supplies a fresh response bundle.
+  // Notice is intentionally left untouched: a submit/refresh also changes data,
+  // and clearing it here would erase the just-shown feedback toast. On opening
+  // the training page this component remounts, so notice already starts empty.
   useEffect(() => {
     setSkills(readSkills(data));
-    setNotice('');
   }, [data]);
 
   const drills = data && data.drills && Array.isArray(data.drills.items)
@@ -108,10 +110,16 @@ export default function TrainingPage({
       const response = await onSubmit(drillId, passed);
       const updated = response && response.skill_state;
       if (updated) {
-        // docs section 5.3: refresh the matrix cell with the returned state.
-        setSkills((current) =>
-          current.map((item) => (item.skill_id === updated.skill_id ? updated : item)),
-        );
+        // Upsert instead of map-only replace: the initial GET /skills may be
+        // empty, so a just-practised skill must be appended, not silently lost.
+        // The parent mirrors the same upsert so data stays the single source;
+        // this local update gives immediate feedback before the parent refresh.
+        setSkills((current) => {
+          const index = current.findIndex((item) => item.skill_id === updated.skill_id);
+          return index === -1
+            ? [...current, updated]
+            : current.map((item) => (item.skill_id === updated.skill_id ? updated : item));
+        });
       }
       const parts = [];
       if (response && response.reason) parts.push(response.reason);
