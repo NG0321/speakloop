@@ -371,6 +371,19 @@
   line-height: 1.7;
 }
 
+/* P1 display-only visual tag; does not change any OIS rendering. */
+.rp-visual-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #eef4ff;
+  border: 1px solid #cfe0ff;
+  color: #2f4f9e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 @media (max-width: 360px) {
   .rp-page { padding: 16px 12px 44px; }
   .rp-overview { padding: 12px; }

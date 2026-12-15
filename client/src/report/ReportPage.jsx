@@ -48,12 +48,24 @@ function formatTimeRange(range) {
   return `${Number(range[0]).toFixed(1)}—${Number(range[1]).toFixed(1)} 秒`;
 }
 
+/**
+ * Display-only marker for backend visual items. The tag is derived strictly
+ * from sub_skill containing "visual"; OIS text is never generated or changed.
+ */
+function getVisualTag(item) {
+  const subSkill = item && typeof item.sub_skill === 'string' ? item.sub_skill : '';
+  if (!subSkill.includes('visual')) return null;
+  const icon = /gesture|pose|hand/i.test(subSkill) ? '✋' : '👀';
+  return { icon, label: '视觉呈现建议' };
+}
+
 function OisCard({ item, onReplay }) {
   const dimensionText = DIMENSION_LABEL[item.dimension] || '诊断';
   const severityText = SEVERITY_LABEL[item.severity] || '';
   const severityKey = ['low', 'medium', 'high'].includes(item.severity)
     ? item.severity
     : 'low';
+  const visualTag = getVisualTag(item);
 
   return (
     <article className="rp-card">
@@ -62,6 +74,11 @@ function OisCard({ item, onReplay }) {
           <span className="rp-dim">{dimensionText}</span>
           <code className="rp-dim-en">{item.dimension}</code>
           <span className="rp-time">{formatTimeRange(item.time_range)}</span>
+          {visualTag ? (
+            <span className="rp-visual-tag" aria-label={visualTag.label}>
+              {visualTag.icon} {visualTag.label}
+            </span>
+          ) : null}
         </div>
         <span
           className={`rp-badge rp-badge-${severityKey}`}

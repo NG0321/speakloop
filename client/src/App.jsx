@@ -27,6 +27,9 @@ import {
   fetchTrainingToday,
   submitDrill,
 } from './api/training.js';
+import VisualPanel from './visual/VisualPanel.jsx';
+import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
+import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
 
 // UI-only helper: upsert one skill_state into a GET /skills items array.
 // Replace an existing skill_id, otherwise append. No contract field is
@@ -94,6 +97,17 @@ export default function App() {
   // Local UI snapshot of the previous GET /skills read (D4 read-only compare).
   const [previousSkills, setPreviousSkills] = useState(null);
 
+  // P1 optional camera-assisted analysis. Switch defaults to OFF; failures
+  // degrade to a readable hint and never block the audio recording flow.
+  const visual = useVisualAnalysis();
+  const {
+    enabled: visualEnabled,
+    status: visualStatus,
+    start: startVisual,
+    stop: stopVisual,
+    getUploadMetrics,
+  } = visual;
+
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
   const abortRef = useRef(null);
@@ -134,6 +148,9 @@ export default function App() {
           referenceText: referenceText.trim(),
           scenarioParams,
           anxietyBefore,
+          // P1: optional JSON string of aggregated numbers, or undefined when
+          // camera analysis was never enabled (original request unchanged).
+          visualMetrics: getUploadMetrics(),
           signal: controller.signal,
         });
         logDiagnosisResult(payload);
@@ -152,12 +169,15 @@ export default function App() {
         abortRef.current = null;
       }
     },
-    [referenceText, scenarioParams, anxietyBefore],
+    [referenceText, scenarioParams, anxietyBefore, getUploadMetrics],
   );
 
   const finalizeRecording = useCallback(
     (reason) => {
       clearTimer();
+      // Finish local sampling before the upload; only aggregated numbers are
+      // kept. No frame, video or photo is ever sent to the backend.
+      stopVisual();
       const recorder = recorderRef.current;
       if (!recorder) return;
       const { blob, durationSec } = recorder.stop();
@@ -186,11 +206,12 @@ export default function App() {
       );
       upload(blob);
     },
-    [clearTimer, upload],
+    [clearTimer, upload, stopVisual],
   );
 
   const handleTrackEnded = useCallback(() => {
     clearTimer();
+    stopVisual();
     const recorder = recorderRef.current;
     if (recorder) {
       const { blob, durationSec } = recorder.stop();
@@ -201,7 +222,7 @@ export default function App() {
     }
     setPhase('interrupted');
     setMessage('已中断，可重录（已录片段仍保留在页面，不用重新录一遍）。');
-  }, [clearTimer]);
+  }, [clearTimer, stopVisual]);
 
   const handleLimitReached = useCallback(() => {
     finalizeRecording('limit');
@@ -231,6 +252,13 @@ export default function App() {
     setMessage('');
     setPhase('requesting');
 
+    // P1: start local camera sampling alongside the audio recording. Any
+    // unsupported / denied / model failure degrades inside the hook and never
+    // blocks the microphone or the upload.
+    if (visualEnabled && visualStatus !== 'running') {
+      void startVisual();
+    }
+
     const recorder = new WavRecorder();
     recorderRef.current = recorder;
     try {
@@ -247,7 +275,7 @@ export default function App() {
       const name = error && error.name ? error.name : '';
       setMessage(MIC_ERROR_TEXT[name] || '无法开始录音，请检查麦克风权限后重试。');
     }
-  }, [referenceText, clearTimer, startTimer]);
+  }, [referenceText, clearTimer, startTimer, visualEnabled, visualStatus, startVisual]);
 
   const handleStop = useCallback(() => {
     finalizeRecording('manual');
@@ -465,6 +493,17 @@ export default function App() {
           </button>
         </div>
 
+        <VisualPanel
+          enabled={visual.enabled}
+          status={visual.status}
+          statusLabel={visual.statusLabel}
+          message={visual.message}
+          metrics={visual.metrics}
+          devInjected={visual.devInjected}
+          onToggle={visual.toggle}
+          onInjectDev={visual.injectDevMetrics}
+        />
+
         {message ? (
           <p className="notice" role="status">{message}</p>
         ) : null}
@@ -583,8 +622,15 @@ export default function App() {
           >
             用演示数据预览报告
           </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => openReport(DEV_VISUAL_REPORT_RESULT, true)}
+          >
+            用演示数据预览视觉建议
+          </button>
         </div>
-        <p className="hint">「演示数据」是写死的开发夹具，仅用于预览报告页渲染，不会代替后端真实返回。</p>
+        <p className="hint">「演示数据」是写死的开发夹具，仅用于预览报告页渲染，不会代替后端真实返回；「视觉建议」同样为显式 DEV-ONLY 夹具。</p>
         {lastResult ? (
           <>
             <p className="metric">

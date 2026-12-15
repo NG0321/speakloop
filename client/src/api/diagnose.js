@@ -70,6 +70,7 @@ export async function postDiagnose({
   referenceText,
   scenarioParams,
   anxietyBefore,
+  visualMetrics,
   signal,
 }) {
   const form = new FormData();
@@ -82,6 +83,12 @@ export async function postDiagnose({
   // becomes "undefined" and the backend int form field fails validation.
   if (anxietyBefore !== null && anxietyBefore !== undefined) {
     form.append('anxiety_before', String(anxietyBefore));
+  }
+  // P1 optional multipart field: aggregated numbers only, serialized as a JSON
+  // string. No frame, video, photo or face image is ever appended. Callers that
+  // did not enable camera analysis omit the field entirely (unchanged behaviour).
+  if (visualMetrics !== null && visualMetrics !== undefined) {
+    form.append('visual_metrics', JSON.stringify(visualMetrics));
   }
 
   // Let the browser set multipart/form-data with its own boundary.

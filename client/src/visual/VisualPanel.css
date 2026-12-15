@@ -1,0 +1,115 @@
+/* P1 visual panel styles. vp- prefixed, scoped to .vp-panel. */
+
+.vp-panel {
+  --vp-ink: #23303b;
+  --vp-muted: #63717d;
+  --vp-line: #e2e8ee;
+  --vp-blue: #2f6fed;
+
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--vp-line);
+  border-radius: 12px;
+  background: #fbfcfe;
+  color: var(--vp-ink);
+  font-size: 13px;
+}
+
+.vp-panel *,
+.vp-panel *::before,
+.vp-panel *::after {
+  box-sizing: border-box;
+}
+
+.vp-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vp-status {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #eef2f7;
+  color: var(--vp-muted);
+  font-size: 12px;
+}
+
+.vp-status-running { background: #e8f1ff; color: var(--vp-blue); }
+.vp-status-degraded { background: #fff5d9; color: #7a5b12; }
+
+.vp-privacy,
+.vp-message {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.vp-privacy { color: var(--vp-blue); }
+.vp-message { color: var(--vp-muted); }
+
+.vp-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vp-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--vp-line);
+  border-radius: 10px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.vp-metric-label { color: var(--vp-muted); font-size: 12px; }
+.vp-metric-value { font-size: 16px; font-weight: 600; }
+.vp-metric-key { color: var(--vp-muted); font-size: 11px; }
+
+.vp-hint {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--vp-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.vp-dev {
+  margin-top: 10px;
+  border-top: 1px dashed var(--vp-line);
+  padding-top: 8px;
+}
+
+.vp-dev summary {
+  cursor: pointer;
+  color: var(--vp-muted);
+  font-size: 12px;
+}
+
+.vp-dev .vp-hint { display: block; }
+
+.vp-dev-btn {
+  margin-top: 8px;
+  font: inherit;
+  cursor: pointer;
+  padding: 7px 12px;
+  border: 1px solid #c9d8f5;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--vp-blue);
+}
+
+.vp-dev-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 360px) {
+  .vp-metrics { grid-template-columns: 1fr; }
+}

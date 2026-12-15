@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './styles.css';
 import './report/ReportPage.css';
 import './training/TrainingPage.css';
+import './visual/VisualPanel.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
