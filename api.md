@@ -57,6 +57,7 @@
 | `reference_text` | str | 是 | 英文参考稿；为空返回 `EMPTY_REFERENCE_TEXT` |
 | `scenario_params` | JSON str | 否 | 见契约 4.5，不合法返回 `BAD_SCENARIO_PARAMS` |
 | `anxiety_before` | int | 否 | 1—5；超出范围返回 `INVALID_REQUEST` |
+| `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `frames_sampled` / `duration_sec`），只传数值，不上传原始画面；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
 
 > `session_meta` 与 `transcript` 由服务端根据音频生成，不作为请求字段。客户端不传转写文本。
 

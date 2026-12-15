@@ -8,7 +8,9 @@ No real model loading, no real audio, no real personal data.
 from __future__ import annotations
 
 import inspect
+import json
 import logging
+import math
 import os
 import random
 import re
@@ -42,6 +44,7 @@ from .pipeline.auto_judge import (
 )
 from .pipeline.content_diagnosis import diagnose_content
 from .pipeline.drill_manager import load_drills
+from .pipeline.visual_diagnosis import diagnose_visual
 from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
 from .pipeline.recommender import (
     describe_issues,
@@ -349,6 +352,60 @@ async def _maybe_await(value: Any) -> Any:
     return await value if inspect.isawaitable(value) else value
 
 
+_VISUAL_RATIO_KEYS = (
+    "eye_contact_ratio",
+    "head_down_ratio",
+    "gesture_activity",
+    "expression_variety",
+)
+_VISUAL_COUNT_KEYS = ("frames_sampled", "duration_sec")
+
+
+def _parse_visual_metrics(raw: str | None) -> dict[str, Any] | None:
+    """Parse aggregate visual metrics; bad input silently disables visuals."""
+    if raw is None or not raw.strip():
+        return None
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        log.warning("Invalid visual_metrics JSON; visual diagnosis skipped: %s", exc)
+        return None
+    if not isinstance(parsed, dict):
+        log.warning("visual_metrics must be a JSON object; visual diagnosis skipped.")
+        return None
+
+    result: dict[str, Any] = {}
+    for key in (*_VISUAL_RATIO_KEYS, *_VISUAL_COUNT_KEYS):
+        if key not in parsed:
+            continue
+        value = parsed[key]
+        if isinstance(value, bool):
+            log.warning("visual_metrics.%s is boolean; visual diagnosis skipped.", key)
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            log.warning("visual_metrics.%s is not numeric; visual diagnosis skipped.", key)
+            return None
+        if not math.isfinite(number):
+            log.warning("visual_metrics.%s is not finite; visual diagnosis skipped.", key)
+            return None
+        if key in _VISUAL_RATIO_KEYS and not 0.0 <= number <= 1.0:
+            log.warning(
+                "visual_metrics.%s outside [0, 1]; visual diagnosis skipped.", key
+            )
+            return None
+        if key in _VISUAL_COUNT_KEYS and number < 0:
+            log.warning("visual_metrics.%s is negative; visual diagnosis skipped.", key)
+            return None
+        result[key] = number
+
+    if not result:
+        log.warning("visual_metrics has no recognised numeric field; visual diagnosis skipped.")
+        return None
+    return result
+
+
 def _coerce_items(raw: Any) -> list[DiagnosisItem]:
     """Normalize diagnosis items to contract DiagnosisItem models."""
     if raw is None:
@@ -415,6 +472,7 @@ async def _run_diagnosis_pipeline(
     features: Any,
     audio_bytes: bytes,
     audio_filename: str | None,
+    visual_metrics: dict[str, Any] | None,
 ) -> DiagnosisResult:
     """Assemble DiagnosisResult from audio features and content diagnosis."""
     words = _coerce_words(getattr(features, "words", None) or [])
@@ -466,6 +524,27 @@ async def _run_diagnosis_pipeline(
         skill_states = []
         overall = "L4"
 
+    # Optional visual diagnosis: aggregate ratios only, never raw frames.
+    if visual_metrics:
+        try:
+            visual_items = _coerce_items(
+                diagnose_visual(visual_metrics, duration_sec)
+            )
+            used_ids = {item.id for item in items}
+            for item in visual_items:
+                if item.id in used_ids:
+                    next_number = len(used_ids) + 1
+                    while f"diag-{next_number:04d}" in used_ids:
+                        next_number += 1
+                    item.id = f"diag-{next_number:04d}"
+                used_ids.add(item.id)
+                items.append(item)
+        except Exception:
+            log.warning(
+                "Visual diagnosis unavailable; continuing without visual items.",
+                exc_info=True,
+            )
+
     # Auto-judge standard-sample comparison. The suggestion is produced by
     # auto_judge.build_comparison_item, which routes text through the single
     # forbidden-word list and the 5.3 fallback template. A failure here never
@@ -482,6 +561,9 @@ async def _run_diagnosis_pipeline(
             items.append(comparison)
     except Exception:
         log.info("Auto judge comparison item was not available.", exc_info=True)
+
+    if visual_metrics:
+        overall = _derive_scaffold(items)
 
     return DiagnosisResult(
         session_meta=SessionMeta(
@@ -518,6 +600,7 @@ async def diagnose(
     reference_text: str | None = Form(None),
     scenario_params: str | None = Form(None),
     anxiety_before: int | None = Form(None),
+    visual_metrics: str | None = Form(None),
 ) -> DiagnosisResult:
     """Upload audio and return one DiagnosisResult (async, no streaming)."""
     _check_session_id(session_id)
@@ -525,6 +608,7 @@ async def diagnose(
         raise ApiError(400, "EMPTY_REFERENCE_TEXT", "reference_text must not be blank.")
     scenario = _parse_scenario_params(scenario_params)
     _check_anxiety(anxiety_before, "INVALID_REQUEST")
+    parsed_visual_metrics = _parse_visual_metrics(visual_metrics)
     if not (file.content_type or "").startswith("audio/"):
         raise ApiError(415, "UNSUPPORTED_AUDIO_TYPE", "Uploaded file is not audio.")
 
@@ -552,6 +636,7 @@ async def diagnose(
             features,
             audio_bytes,
             file.filename,
+            parsed_visual_metrics,
         )
     except ApiError:
         raise
