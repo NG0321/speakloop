@@ -86,5 +86,16 @@
       "skill_label": "手势表达",
       "focus_description": "在两条要点句上各配 1 个开放手势，手势停在镜头范围内 1 秒。",
       "recommend_tags": ["visual", "gesture", "emphasis"]
+    },
+    {
+      "id": "drill-0009",
+      "name": "表情变化切换练习",
+      "duration_sec": 45,
+      "pass_criteria": "在 2 个要点句切换时各做 1 次自然表情变化，全程 expression_variety 不低于 0.25。",
+      "related_sub_skill": "skill-visual-expression",
+      "scaffold_level": "L2",
+      "skill_label": "表情变化",
+      "focus_description": "在开场和要点切换时自然改变表情，面对镜头保持 2 秒，不要全程僵硬。",
+      "recommend_tags": ["visual", "expression", "variety"]
     }
   ]

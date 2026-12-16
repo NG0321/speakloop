@@ -36,6 +36,7 @@ _DEFAULT_BENCHMARKS = {
 _PROBLEM_BY_SKILL = {
     "skill-visual-gaze": "PROB-005",
     "skill-visual-gesture": "PROB-006",
+    "skill-visual-expression": "PROB-011",
 }
 
 
@@ -207,8 +208,21 @@ def _build_visual_item(
 ) -> DiagnosisItem:
     start_sec = float(time_range[0])
     if expression:
-        suggestion = _expression_suggestion(start_sec)
-        fallback_used = bool(find_forbidden_phrases(suggestion))
+        # Prefer the rule-based solution (PROB-011) when it is available and
+        # banword-clean; otherwise fall back to the expression-specific text.
+        if solution is not None:
+            suggestion, fallback_used = _compose_solution_suggestion(
+                solution,
+                start_sec,
+            )
+            if fallback_used:
+                # Solution hit a banword or length limit; use the original
+                # expression fallback and re-check it against the banword list.
+                suggestion = _expression_suggestion(start_sec)
+                fallback_used = bool(find_forbidden_phrases(suggestion))
+        else:
+            suggestion = _expression_suggestion(start_sec)
+            fallback_used = bool(find_forbidden_phrases(suggestion))
     else:
         suggestion, fallback_used = _compose_solution_suggestion(
             solution,
@@ -403,7 +417,9 @@ def diagnose_visual(
                     "听众在这段时间里看不到表情变化，"
                     "只能依靠文字判断说话态度。"
                 ),
-                solution=None,
+                solution=solutions.get(
+                    _PROBLEM_BY_SKILL["skill-visual-expression"]
+                ),
                 severity="low",
                 expression=True,
             )

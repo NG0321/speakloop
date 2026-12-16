@@ -20,6 +20,7 @@ _TAG_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pronunciation", ("pronunciation", "发音", "音素", "词首", "pronounce", "consonant", "/θ/", "/s/")),
     ("word_stress", ("stress", "重音", "重读", "accent")),
     ("content", ("content", "内容", "覆盖", "coverage", "钩子", "hook")),
+    ("expression", ("expression", "表情", "variety", "面部表情", "微笑")),
     ("low_confidence", ("low confidence", "低置信", "置信度")),
 )
 
@@ -31,6 +32,7 @@ _TAG_LABELS = {
     "pronunciation": "发音偏差",
     "word_stress": "重音偏移",
     "content": "内容覆盖不足",
+    "expression": "表情变化不足",
     "low_confidence": "低置信词",
 }
 

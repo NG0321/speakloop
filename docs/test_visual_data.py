@@ -62,6 +62,13 @@ VISUAL_DRILL_SPECS = {
         "scaffold_level": "L2",
         "required_tags": {"visual", "gesture", "emphasis"},
     },
+    "drill-0009": {
+        "name": "表情变化切换练习",
+        "duration_sec": 45,
+        "related_sub_skill": "skill-visual-expression",
+        "scaffold_level": "L2",
+        "required_tags": {"visual", "expression"},
+    },
 }
 
 
@@ -281,12 +288,12 @@ class VisualDataTests(unittest.TestCase):
         assert_anonymous(serialized, "visual_benchmarks.json")
         assert_no_banwords(serialized, "visual_benchmarks.json")
 
-    def test_micro_drills_has_eight_valid_units(self) -> None:
+    def test_micro_drills_has_nine_valid_units(self) -> None:
         self.assertIsInstance(self.drills, list)
-        self.assertEqual(len(self.drills), 8)
+        self.assertEqual(len(self.drills), 9)
         self.assertEqual(
             [drill["id"] for drill in self.drills],
-            [f"drill-{index:04d}" for index in range(1, 9)],
+            [f"drill-{index:04d}" for index in range(1, 10)],
         )
         for drill in self.drills:
             self.assertEqual(set(drill), ALLOWED_DRILL_FIELDS)
@@ -342,6 +349,57 @@ class VisualDataTests(unittest.TestCase):
             self.assertTrue(
                 spec["required_tags"].issubset(set(drill["recommend_tags"]))
             )
+
+    def test_expression_drill_0009(self) -> None:
+        self.assertIn("drill-0009", self.drills_by_id)
+        drill = self.drills_by_id["drill-0009"]
+        self.assertEqual(set(drill), ALLOWED_DRILL_FIELDS)
+        self.assertEqual(
+            drill["related_sub_skill"], "skill-visual-expression"
+        )
+        self.assertIsInstance(drill["duration_sec"], int)
+        self.assertNotIsInstance(drill["duration_sec"], bool)
+        self.assertEqual(drill["duration_sec"], 45)
+        self.assertIn(drill["scaffold_level"], {"L1", "L2", "L3", "L4"})
+        self.assertEqual(drill["scaffold_level"], "L2")
+        self.assertEqual(drill["skill_label"], "表情变化")
+        self.assertTrue(str(drill["pass_criteria"]).strip())
+        self.assertTrue(str(drill["focus_description"]).strip())
+        self.assertTrue(
+            {"visual", "expression"}.issubset(set(drill["recommend_tags"]))
+        )
+        self.assertTrue(
+            {"expression", "variety"}.issubset(set(drill["recommend_tags"]))
+        )
+
+    def test_real_expression_item_and_solution_link(self) -> None:
+        module_path = BACKEND_DIR / "app" / "pipeline" / "visual_diagnosis.py"
+        if not module_path.exists():
+            self.skipTest("visual_diagnosis.py not present")
+        import importlib
+
+        module = importlib.import_module("app.pipeline.visual_diagnosis")
+        items = module.diagnose_visual(
+            {"expression_variety": 0.05}, 12.0
+        )
+        expressions = [
+            item
+            for item in items
+            if item.sub_skill == "skill-visual-expression"
+        ]
+        self.assertEqual(len(expressions), 1)
+        expression = expressions[0].model_dump()
+        self.assertEqual(expression["dimension"], "content")
+        for field in ("observation", "impact", "suggestion"):
+            assert_no_banwords(str(expression[field]), f"0009 {field}")
+        self.assertIn("表情", expression["suggestion"])
+
+        solutions = load_json(DATA_DIR / "solutions.json")
+        problem_ids = [p["problem_id"] for p in solutions["problems"]]
+        self.assertIn("PROB-011", problem_ids)
+        self.assertEqual(len(problem_ids), len(set(problem_ids)))
+        for index in range(1, 11):
+            self.assertIn(f"PROB-{index:03d}", problem_ids)
 
     def test_micro_drills_anonymous_and_no_banwords(self) -> None:
         serialized = json.dumps(self.drills_payload, ensure_ascii=False)
