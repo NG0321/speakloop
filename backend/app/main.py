@@ -42,7 +42,13 @@ from .pipeline.auto_judge import (
     load_benchmarks,
     select_benchmark,
 )
-from .pipeline.content_diagnosis import diagnose_content
+from .pipeline.content_diagnosis import (
+    annotate_asr_degraded,
+    annotate_items_asr_degraded,
+    diagnose_content,
+    diagnose_reading_consistency,
+    is_content_verified,
+)
 from .pipeline.drill_manager import load_drills
 from .pipeline.visual_diagnosis import diagnose_visual
 from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
@@ -479,6 +485,12 @@ async def _run_diagnosis_pipeline(
     full_text = str(getattr(features, "full_text", "") or "")
     duration_sec = float(getattr(features, "duration_sec", 0.0) or 0.0)
 
+    # Track whether a real transcript exists so content items can state clearly
+    # whether the learner's actual words were checked or only the reference echo.
+    feature_asr_available = bool(getattr(features, "asr_available", False))
+    feature_fallback_used = bool(getattr(features, "fallback_used", False))
+    forced_whisper_ok = False
+
     force_whisper = os.getenv("SPEAKLOOP_FORCE_WHISPER", "0") == "1"
     if force_whisper or not words or not full_text:
         try:
@@ -486,11 +498,20 @@ async def _run_diagnosis_pipeline(
                 audio_bytes, audio_filename
             )
             words = _coerce_words(raw_words)
+            forced_whisper_ok = True
             if duration_sec <= 0:
                 duration_sec = asr_duration
             log.info("Whisper produced %d words and %.2fs audio", len(words), duration_sec)
         except Exception as exc:
             log.warning("Whisper transcription unavailable; using template fallback: %s", exc)
+
+    asr_verified = is_content_verified(
+        full_text,
+        reference_text,
+        words,
+        asr_available=feature_asr_available or forced_whisper_ok,
+        fallback_used=feature_fallback_used and not forced_whisper_ok,
+    )
 
     transcript = Transcript(full_text=full_text, words=words, language="en")
 
@@ -515,12 +536,34 @@ async def _run_diagnosis_pipeline(
             items = _coerce_items(
                 build_diagnosis_items(transcript, reference_text, duration_sec)
             )
+
+        if asr_verified:
+            # Real ASR: check whether the learner actually read the reference.
+            mismatch = diagnose_reading_consistency(
+                reference_text, full_text, duration_sec
+            )
+            if mismatch is not None:
+                used_ids = {item.id for item in items}
+                if mismatch.id in used_ids:
+                    next_number = len(used_ids) + 1
+                    while f"diag-{next_number:04d}" in used_ids:
+                        next_number += 1
+                    mismatch.id = f"diag-{next_number:04d}"
+                    mismatch.evidence_ref = f"audio-ref-{next_number:04d}"
+                items.append(mismatch)
+        else:
+            # No verified transcript: state explicitly that the spoken content
+            # was not checked; OIS stays complete and contract fields unchanged.
+            items = annotate_items_asr_degraded(items)
+
         if overall not in ("L1", "L2", "L3", "L4"):
             overall = _derive_scaffold(items)
     except Exception:
         # LLM unavailable, a banned word hit, or malformed OIS: contract 5.3
         # requires a template item marked in observation and L4 support.
         items = _fallback_items(duration_sec)
+        if not asr_verified:
+            items = annotate_items_asr_degraded(items)
         skill_states = []
         overall = "L4"
 
@@ -556,6 +599,9 @@ async def _run_diagnosis_pipeline(
         comparison = build_comparison_item(
             verdict, judge_metrics, benchmark, sub_skill="skill-0002"
         )
+        if not asr_verified:
+            # Coverage was computed against a reference echo, not real speech.
+            comparison = annotate_asr_degraded(comparison)
         comparison.id = f"diag-{len(items) + 1:04d}"
         if comparison.id not in {item.id for item in items}:
             items.append(comparison)

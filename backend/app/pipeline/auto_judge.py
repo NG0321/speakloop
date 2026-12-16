@@ -197,9 +197,12 @@ def judge(metrics: Mapping[str, float], benchmark: Benchmark) -> JudgeVerdict:
     wpm = _safe_float(metrics.get("wpm"))
     if wpm < low_wpm or wpm > high_wpm:
         penalty += _PENALTY["wpm"]
+        # Direction wording must be accurate: below the window needs a raise,
+        # above it needs a reduction. "升到"/"降到" avoid contract 5.2 banwords.
+        direction = "升到" if wpm < low_wpm else "降到"
         reasons.append(
             f"你的语速 {wpm:.0f} WPM，标准目标 {target:.0f} WPM；"
-            f"请对照标准样例跟读 3 遍，把语速降到 {low_wpm:.0f}—{high_wpm:.0f} WPM。"
+            f"请对照标准样例跟读 3 遍，把语速{direction} {low_wpm:.0f}—{high_wpm:.0f} WPM。"
         )
 
     density = _safe_float(metrics.get("filler_density"))

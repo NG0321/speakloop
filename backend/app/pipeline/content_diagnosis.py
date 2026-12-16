@@ -474,4 +474,94 @@ def diagnose_content(transcript: Transcript) -> list[DiagnosisItem]:
     return _assign_contract_ids(ordered)
 
 
-__all__ = ["SentenceSpan", "diagnose_content"]
+# ASR degradation marker appended to content/standard-sample observations when
+# no real transcription is available. Exported so the HTTP layer shares one text.
+ASR_DEGRADED_MARKER = "（降级模式：未启用语音转写，未核验实际朗读内容）"
+_CONTENT_COVERAGE_LIMIT = 0.6
+
+
+def is_content_verified(
+    full_text: str,
+    reference_text: str,
+    words: Sequence,
+    *,
+    asr_available: bool,
+    fallback_used: bool,
+) -> bool:
+    """True only when a real transcript exists and is not the reference echo."""
+    # A real transcript is certified by the ASR flags and word timestamps.
+    # A learner who reads the reference verbatim can yield full_text == reference
+    # with genuine ASR, so text equality alone must not be treated as fallback.
+    if not asr_available or fallback_used or not words:
+        return False
+    return bool((full_text or "").strip())
+
+
+def annotate_asr_degraded(item: DiagnosisItem) -> DiagnosisItem:
+    """Append the ASR marker to one observation; the OIS stays complete."""
+    if ASR_DEGRADED_MARKER in item.observation:
+        return item
+    return item.model_copy(
+        update={"observation": item.observation.rstrip() + ASR_DEGRADED_MARKER}
+    )
+
+
+def annotate_items_asr_degraded(
+    items: Sequence[DiagnosisItem],
+) -> list[DiagnosisItem]:
+    """Annotate every item in a content/standard-sample item list."""
+    return [annotate_asr_degraded(item) for item in items]
+
+
+def diagnose_reading_consistency(
+    reference_text: str,
+    transcript_text: str,
+    duration_sec: float,
+) -> DiagnosisItem | None:
+    """Emit a content item when a real transcript omits key reference words."""
+    reference_words = {
+        token
+        for token in _tokens(reference_text)
+        if token not in _STOPWORDS and len(token) > 1
+    }
+    if not reference_words:
+        return None
+    heard_words = set(_tokens(transcript_text))
+    coverage = len(reference_words & heard_words) / len(reference_words)
+    if coverage >= _CONTENT_COVERAGE_LIMIT:
+        return None
+    missing = sorted(reference_words - heard_words)[:4]
+    missing_preview = "、".join(missing) if missing else "参考稿关键实词"
+    end = round(max(0.0, float(duration_sec)), 3)
+    return build_rule_ois_item(
+        diagnosis_id="diag-0001",
+        dimension="content",
+        sub_skill="C5",
+        time_range=[0.0, end],
+        observation=(
+            f"0.00—{end:.2f} 秒的语音转写与参考稿不一致：关键实词覆盖率 "
+            f"{coverage:.0%}，缺失 {missing_preview}。"
+        ),
+        impact="听众听到的内容与参考稿要点不同，无法确认本次练习是否按稿完成。",
+        suggestion=(
+            "对照参考稿逐句核对缺失实词，重录 2 遍；"
+            "每遍录完回看逐字稿，确认关键实词齐全。"
+        ),
+        evidence_ref="audio-ref-0001",
+        severity="medium",
+        scaffold_level_required="L2",
+        fallback_original_text=missing_preview,
+        fallback_replacement_text="参考稿中的对应关键实词",
+        fallback_pass_criterion="逐字稿关键实词覆盖率达到 60% 以上",
+    )
+
+
+__all__ = [
+    "ASR_DEGRADED_MARKER",
+    "SentenceSpan",
+    "annotate_asr_degraded",
+    "annotate_items_asr_degraded",
+    "diagnose_content",
+    "diagnose_reading_consistency",
+    "is_content_verified",
+]

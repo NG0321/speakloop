@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * Report page (Member A, module 2).
@@ -117,15 +117,17 @@ function OisCard({ item, onReplay }) {
   );
 }
 
-export default function ReportPage({ data, onBack, isDemo = false }) {
+export default function ReportPage({ data, onBack, isDemo = false, audioUrl = null }) {
   const [replayMessage, setReplayMessage] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef(null);
 
   const handleReplay = (item) => {
     const message = formatReplayMessage(item);
-    const seekSec = Array.isArray(item.time_range) ? item.time_range[0] : 0;
-    // No audio player in this page yet: the seek is represented by a console
-    // log plus a visible hint. Audio modules are outside Member A's scope.
+    const range = Array.isArray(item.time_range) ? item.time_range : [0, 0];
+    const rawSeek = Number(range[0]);
+    const seekSec = Number.isFinite(rawSeek) ? Math.max(0, rawSeek) : 0;
     console.log(
       '[SpeakLoop] 重听此处:',
       message,
@@ -133,7 +135,35 @@ export default function ReportPage({ data, onBack, isDemo = false }) {
       '| seek_to_sec=' + seekSec,
       '| evidence_ref=' + item.evidence_ref,
     );
-    setReplayMessage(message);
+    // With a real local recording, seek into it and play; otherwise keep the
+    // original text-only hint. No audio URL is ever sent to the backend.
+    if (audioUrl && audioRef.current) {
+      const audio = audioRef.current;
+      try {
+        audio.pause();
+        audio.currentTime = seekSec;
+        const played = audio.play();
+        if (played && typeof played.catch === 'function') {
+          played
+            .then(() => setIsPlaying(true))
+            .catch(() => setIsPlaying(false));
+        } else {
+          setIsPlaying(true);
+        }
+        setReplayMessage(`${message} 正在播放本地录音。`);
+      } catch (error) {
+        setIsPlaying(false);
+        setReplayMessage(`${message}（本地录音播放失败，请检查浏览器音频权限。）`);
+      }
+    } else {
+      setIsPlaying(false);
+      setReplayMessage(message);
+    }
+  };
+
+  const handlePause = () => {
+    if (audioRef.current) audioRef.current.pause();
+    setIsPlaying(false);
   };
 
   const sessionMeta = data && data.session_meta ? data.session_meta : null;
@@ -212,13 +242,26 @@ export default function ReportPage({ data, onBack, isDemo = false }) {
         </div>
       )}
 
+      {audioUrl ? (
+        <div className="rp-player">
+          {/* Local object URL only; never uploaded. Kept small and silent until replay. */}
+          <audio ref={audioRef} src={audioUrl} preload="metadata" onEnded={() => setIsPlaying(false)} onPause={() => setIsPlaying(false)} />
+          <span className="rp-player-label">本地录音回放</span>
+          {isPlaying ? (
+            <button type="button" className="rp-player-stop" onClick={handlePause}>暂停</button>
+          ) : null}
+        </div>
+      ) : null}
+
       {replayMessage ? (
         <p className="rp-replay-note" role="status">{replayMessage}</p>
       ) : null}
 
       <p className="rp-hint">
         卡片按后端返回顺序展示；OIS 三段与 evidence_ref 均为只读，页面不改写任何诊断文本。
-        「重听此处」当前以控制台日志 + 秒数定位代替播放器（音频模块不属本页范围）。
+        {audioUrl
+          ? '「重听此处」从对应秒数播放你刚才的本地录音，音频不会上传。'
+          : '当前为演示数据，没有真实录音；「重听此处」只显示秒数定位提示。'}
       </p>
     </main>
   );

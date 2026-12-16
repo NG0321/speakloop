@@ -108,6 +108,10 @@ export default function App() {
     getUploadMetrics,
   } = visual;
 
+  // Local object URL for the last real recording. Used only by ReportPage's
+  // replay control; it is never sent to the backend or persisted.
+  const audioUrlRef = useRef(null);
+
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
   const abortRef = useRef(null);
@@ -197,6 +201,9 @@ export default function App() {
       }
 
       // Keep the local recording for retries; never clear it on failure.
+      // Build a local playback URL for the report page; revoke the previous one.
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = URL.createObjectURL(blob);
       setPendingBlob(blob);
       setPhase('stopped');
       setMessage(
@@ -243,6 +250,11 @@ export default function App() {
       recorderRef.current = null;
     }
     clearTimer();
+    // A new attempt invalidates the previous local playback URL.
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     setPendingBlob(null);
     setPendingDurationSec(0);
     setLastResult(null);
@@ -425,6 +437,10 @@ export default function App() {
         recorderRef.current.cancel();
         recorderRef.current = null;
       }
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
     },
     [clearTimer],
   );
@@ -453,6 +469,7 @@ export default function App() {
         data={reportData}
         isDemo={reportIsDemo}
         onBack={backToRecorder}
+        audioUrl={reportIsDemo ? null : audioUrlRef.current}
       />
     );
   }
