@@ -6,14 +6,30 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:init": "cap init SpeakLoop com.speakloop.app --web-dir dist",
+    "cap:add:android": "cap add android",
+    "cap:sync": "cap sync android",
+    "cap:build:android": "npm run build && cap sync android",
+    "cap:open:android": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^5.4.11"
+  },
+  "capacitor": {
+    "appId": "com.speakloop.app",
+    "appName": "SpeakLoop",
+    "webDir": "dist",
+    "server": {
+      "androidScheme": "https"
+    }
   }
 }

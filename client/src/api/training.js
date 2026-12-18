@@ -21,15 +21,13 @@ export function describeTrainingError(error) {
   return ERROR_HINTS[code] || '请求失败，请稍后重试。';
 }
 
-function resolveBase() {
-  const configured = import.meta.env.VITE_API_BASE_URL;
-  return configured && configured.trim()
-    ? configured.trim().replace(/\/$/, '')
-    : '/api';
-}
+// Public backend root for the packaged APK, or the local Vite /api proxy in
+// development. VITE_API_BASE_URL must be the root address WITHOUT a trailing
+// /api (e.g. https://your-api.onrender.com); endpoints append their own path.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 async function requestJson(path, options) {
-  const response = await fetch(`${resolveBase()}${path}`, options);
+  const response = await fetch(`${API_BASE}${path}`, options);
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const code = (payload && payload.code) || 'PIPELINE_FAILURE';

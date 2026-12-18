@@ -71,12 +71,29 @@ app = FastAPI(
     description="AI English speaking training assistant - HTTP layer skeleton.",
 )
 
-# Restrict to the real client origin before release via SPEAKLOOP_CORS_ORIGINS.
-_allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("SPEAKLOOP_CORS_ORIGINS", "*").split(",")
-    if origin.strip()
-] or ["*"]
+# CORS origins. The local Vite dev server uses a single-origin proxy (no
+# preflight), while the packaged Capacitor WebView and HTTPS localhost need an
+# explicit cross-origin allowance against the public backend. Override the
+# whole list with SPEAKLOOP_CORS_ORIGINS (comma separated); "*" is still honoured
+# when explicitly configured for a demo deployment.
+_DEFAULT_CORS_ORIGINS = [
+    "https://localhost",
+    "http://localhost",
+    "capacitor://localhost",
+    "android-app://localhost",
+    "http://127.0.0.1",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+]
+_configured_origins = os.getenv("SPEAKLOOP_CORS_ORIGINS")
+if _configured_origins is not None:
+    _allowed_origins = [
+        origin.strip()
+        for origin in _configured_origins.split(",")
+        if origin.strip()
+    ] or ["*"]
+else:
+    _allowed_origins = list(_DEFAULT_CORS_ORIGINS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,

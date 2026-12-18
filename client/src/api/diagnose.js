@@ -47,12 +47,10 @@ export function describeError(error) {
   return ERROR_HINTS[code] || '上传失败，请点「重试」；本地录音已保留。';
 }
 
-function resolveBase() {
-  const configured = import.meta.env.VITE_API_BASE_URL;
-  return configured && configured.trim()
-    ? configured.trim().replace(/\/$/, '')
-    : '/api';
-}
+// Public backend root for the packaged APK, or the local Vite /api proxy in
+// development. VITE_API_BASE_URL must be the root address WITHOUT a trailing
+// /api (e.g. https://your-api.onrender.com); endpoints append their own path.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 /** Log the untouched DiagnosisResult; the client never rewrites OIS text. */
 export function logDiagnosisResult(payload) {
@@ -92,7 +90,7 @@ export async function postDiagnose({
   }
 
   // Let the browser set multipart/form-data with its own boundary.
-  const response = await fetch(`${resolveBase()}/diagnose`, {
+  const response = await fetch(`${API_BASE}/diagnose`, {
     method: 'POST',
     body: form,
     signal,
