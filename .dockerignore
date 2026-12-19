@@ -1,0 +1,13 @@
+.git
+.gitignore
+.workbuddy
+__pycache__
+*.py[cod]
+
+client/node_modules
+client/dist
+client/.env
+client/.env.*
+
+docs
+*.md
