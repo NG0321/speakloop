@@ -650,9 +650,18 @@ async def _run_diagnosis_pipeline(
 # ---------------------------------------------------------------------------
 
 
-@app.get("/health", response_model=HealthResponse)
+@app.api_route(
+    "/health",
+    methods=["GET", "HEAD", "OPTIONS"],
+    response_model=HealthResponse,
+)
 async def health() -> HealthResponse:
-    """Liveness probe; does not touch any model."""
+    """Liveness probe; does not touch any model.
+
+    OPTIONS/HEAD are accepted so container-platform edge probes that use those
+    methods (seen as 405 in Back4app runtime logs) get a healthy 2xx response.
+    The response body and the data contract are unchanged.
+    """
     return HealthResponse(status="ok", version="v1.3")
 
 
