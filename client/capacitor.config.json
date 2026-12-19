@@ -1,0 +1,8 @@
+{
+  "appId": "com.speakloop.app",
+  "appName": "SpeakLoop",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
