@@ -28,6 +28,8 @@ function formatSize(bytes) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const MAX_VIDEO_MB = Math.round(MAX_LOCAL_VIDEO_BYTES / (1024 * 1024));
+
 export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) {
   const [open, setOpen] = useState(false);
   const [videos, setVideos] = useState([]);
@@ -41,6 +43,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   const [playing, setPlaying] = useState(null);
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
+  const urlInputRef = useRef(null);
 
   const revokePlaying = useCallback(() => {
     const current = playingRef.current;
@@ -94,7 +97,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
       return;
     }
     if (file && file.size > MAX_LOCAL_VIDEO_BYTES) {
-      setError('本地视频不能超过 80MB：请先剪辑短一点，或改用网页链接的方式保存。');
+      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(file.size)}）：超过 ${MAX_VIDEO_MB}MB 的视频建议改用网页链接添加，或先剪辑短一点。`);
       return;
     }
     setBusy(true);
@@ -105,7 +108,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
       await load();
     } catch (err) {
       const code = err && err.message ? err.message : '';
-      if (code === 'FILE_TOO_LARGE') setError('本地视频不能超过 80MB，请先剪辑或改用链接保存。');
+      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用网页链接添加，或先剪辑短一点。`);
       else if (code === 'STORE_FAILED') setError('保存失败：这台设备的本地存储不可用或空间不足。');
       else setError('保存失败，请检查内容后重试。');
     } finally {
@@ -247,28 +250,45 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                 />
               </label>
               <label>
-                视频链接（粘贴网页视频地址）
+                视频链接（粘贴网页视频地址，大视频推荐）
                 <input
+                  ref={urlInputRef}
                   type="url"
                   inputMode="url"
                   placeholder="https://..."
                   value={url}
                   onChange={(event) => {
                     setUrl(event.target.value);
-                    if (event.target.value) setFile(null);
+                    if (event.target.value) {
+                      setFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                      setError('');
+                    }
                   }}
                 />
               </label>
               <label>
-                或从手机里选一个视频（保存在本机，单个不超过 80MB）
+                或从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用上面的链接添加）
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="video/*"
                   onChange={(event) => {
                     const chosen = event.target.files && event.target.files[0];
-                    setFile(chosen || null);
-                    if (chosen) setUrl('');
+                    if (!chosen) {
+                      setFile(null);
+                      return;
+                    }
+                    if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                      setFile(null);
+                      setError(`这个视频有 ${formatSize(chosen.size)}，超过本机 ${MAX_VIDEO_MB}MB 上限。建议把视频传到视频网站或网盘，再粘贴上面的网址添加，不占手机空间。`);
+                      if (urlInputRef.current) urlInputRef.current.focus();
+                      return;
+                    }
+                    setError('');
+                    setFile(chosen);
+                    setUrl('');
                   }}
                 />
               </label>

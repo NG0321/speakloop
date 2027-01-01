@@ -18,6 +18,7 @@ import {
 
 const SKILL_CODES = Object.keys(SKILL_PLAIN_NAME);
 const KIND_LABEL = Object.freeze({ file: '本机视频', link: '网页链接' });
+const MAX_VIDEO_MB = Math.round(MAX_LOCAL_VIDEO_BYTES / (1024 * 1024));
 
 function formatSize(bytes) {
   const value = Number(bytes) || 0;
@@ -50,6 +51,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   const [playing, setPlaying] = useState(null);
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
+  const urlInputRef = useRef(null);
 
   const revokePlaying = useCallback(() => {
     const current = playingRef.current;
@@ -99,7 +101,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       return;
     }
     if (form.file && form.file.size > MAX_LOCAL_VIDEO_BYTES) {
-      setError('本机视频不能超过 80MB：请剪辑短一点，或改用网页链接的方式保存。');
+      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(form.file.size)}）：超过 ${MAX_VIDEO_MB}MB 的视频建议改用网页链接添加，或先剪辑短一点。`);
       return;
     }
     setBusy(true);
@@ -116,7 +118,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       await load();
     } catch (err) {
       const code = err && err.message ? err.message : '';
-      if (code === 'FILE_TOO_LARGE') setError('本机视频不能超过 80MB，请剪辑或改用链接保存。');
+      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用网页链接添加，或先剪辑短一点。`);
       else if (code === 'STORE_FAILED') setError('保存失败：这台设备的本地存储不可用或空间不足。');
       else setError('保存失败，请检查内容后重试。');
     } finally {
@@ -153,7 +155,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       <section className="lib-intro">
         <h2>🎬 你自己的示范视频平台</h2>
         <p>
-          想给某个技能加示范视频，直接点下面的「＋ 添加视频」：可以粘贴网页视频地址，也可以从手机里选一段视频存进来。
+          想给某个技能加示范视频，直接点下面的「＋ 添加视频」：可以粘贴网页视频地址，也可以从手机里选一段视频存进来（单个不超过 {MAX_VIDEO_MB}MB，更大的视频建议改用网址）。
           视频按技能分类保存，随时打开对照练习，不需要离开软件、也不会上传到服务器。
         </p>
         <div className="lib-intro-actions">
@@ -231,8 +233,9 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             />
           </label>
           <label>
-            方式一：粘贴网页视频地址
+            方式一：粘贴网页视频地址（大视频推荐）
             <input
+              ref={urlInputRef}
               type="url"
               inputMode="url"
               placeholder="https://..."
@@ -241,14 +244,26 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             />
           </label>
           <label>
-            方式二：从手机里选一个视频（保存在本机，单个不超过 80MB）
+            方式二：从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用方式一加网址）
             <input
               ref={fileInputRef}
               type="file"
               accept="video/*"
               onChange={(event) => {
                 const chosen = event.target.files && event.target.files[0];
-                setForm((prev) => ({ ...prev, file: chosen || null, url: chosen ? '' : prev.url }));
+                if (!chosen) {
+                  setForm((prev) => ({ ...prev, file: null }));
+                  return;
+                }
+                if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
+                  if (fileInputRef.current) fileInputRef.current.value = '';
+                  setForm((prev) => ({ ...prev, file: null }));
+                  setError(`这个视频有 ${formatSize(chosen.size)}，超过本机 ${MAX_VIDEO_MB}MB 上限。建议把视频传到视频网站或网盘，再在「方式一」粘贴网址添加，不占手机空间。`);
+                  if (urlInputRef.current) urlInputRef.current.focus();
+                  return;
+                }
+                setError('');
+                setForm((prev) => ({ ...prev, file: chosen, url: '' }));
               }}
             />
           </label>

@@ -12,7 +12,7 @@ const DB_VERSION = 1;
 const STORE = 'videos';
 let dbPromise = null;
 
-export const MAX_LOCAL_VIDEO_BYTES = 80 * 1024 * 1024;
+export const MAX_LOCAL_VIDEO_BYTES = 120 * 1024 * 1024;
 
 function openDb() {
   if (typeof indexedDB === 'undefined') {
