@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
+import { ArrowLeftIcon } from '../components/icons.jsx';
 
 /**
- * Report page (Member A, module 2).
+ * Report page.
  *
  * Pure presentational component: it only reads a DiagnosisResult passed in as
  * `data` and renders it. It never generates, completes, or rewrites any OIS
@@ -59,16 +60,135 @@ function getVisualTag(item) {
   return { icon, label: '视觉呈现建议' };
 }
 
+/**
+ * Banner that summarises the backend's reading-consistency signal.
+ * - content item C5 present -> backend flagged a large omission vs reference;
+ * - real ASR words present but no C5 -> backend found the reading consistent;
+ * - no transcript words -> ASR was unavailable, so content was not verified.
+ * It never rewrites OIS text and never invents contract fields.
+ */
+function ConsistencyBanner({ isDemo, transcript, items, onBack }) {
+  if (isDemo) return null;
+  const words = transcript && Array.isArray(transcript.words) ? transcript.words : [];
+  const hasRealTranscript = words.length > 0;
+  const offTextItem = items.find((item) => item && item.sub_skill === 'C5');
+
+  if (!hasRealTranscript) {
+    return (
+      <section className="rp-consistency rp-consistency-neutral" role="note">
+        <strong>本次未启用语音转写</strong>
+        <p>没有生成逐字稿，朗读内容未与参考稿逐词核对；以下反馈基于音频特征与标准样例对比。</p>
+      </section>
+    );
+  }
+  if (offTextItem) {
+    return (
+      <section className="rp-consistency rp-consistency-warn" role="alert">
+        <strong>检测到脱离文本</strong>
+        <p>系统发现本次朗读与参考稿差异较大，建议对照稿件重读后再测一次。</p>
+        {onBack ? (
+          <button type="button" className="rp-consistency-btn" onClick={onBack}>
+            重新测试
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+  return (
+    <section className="rp-consistency rp-consistency-ok" role="status">
+      <strong>朗读内容与参考稿基本一致</strong>
+      <p>可以继续完成下方的训练建议与培养方案。</p>
+    </section>
+  );
+}
+
+/** Backend-driven next-step training plan (GET /training/today). Read-only. */
+function PlanSection({ plan, planError, onGoTraining }) {
+  if (!plan && !planError) {
+    return (
+      <section className="rp-plan">
+        <h2 className="rp-plan-title">下一步培养方案</h2>
+        <p className="rp-plan-hint">
+          <span className="spinner spinner-sm" aria-hidden="true" /> 正在根据本次诊断生成培养方案…
+        </p>
+      </section>
+    );
+  }
+  if (planError) {
+    return (
+      <section className="rp-plan">
+        <h2 className="rp-plan-title">下一步培养方案</h2>
+        <p className="rp-plan-hint">培养方案暂未读取到：{planError} 可先到「专业培训」查看今日任务。</p>
+        {onGoTraining ? (
+          <button type="button" className="btn btn-primary btn-block" onClick={onGoTraining}>
+            去专业培训
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+  const drills = Array.isArray(plan.drills) ? plan.drills : [];
+  const integration = plan.integration_task || null;
+  return (
+    <section className="rp-plan">
+      <h2 className="rp-plan-title">下一步培养方案</h2>
+      {plan.reason ? <p className="rp-plan-reason">{plan.reason}</p> : null}
+      {drills.length === 0 ? (
+        <p className="rp-plan-hint">今日暂无推荐的微练习。</p>
+      ) : (
+        <ul className="rp-plan-list">
+          {drills.map((drill) => (
+            <li key={drill.id} className="rp-plan-item">
+              <div className="rp-plan-item-head">
+                <strong>{drill.name}</strong>
+                <span className="rp-plan-level">{drill.scaffold_level}</span>
+              </div>
+              <p className="rp-plan-meta">
+                预计 {drill.duration_sec} 秒 · 关联技能 <code>{drill.related_sub_skill}</code>
+              </p>
+              {drill.skill_label ? <p className="rp-plan-label">{drill.skill_label}</p> : null}
+              {drill.focus_description ? <p className="rp-plan-focus">{drill.focus_description}</p> : null}
+              {drill.recommend_reason ? (
+                <p className="rp-plan-why">
+                  <span className="rp-plan-why-badge">为你推荐</span>
+                  {drill.recommend_reason}
+                </p>
+              ) : null}
+              {drill.pass_criteria ? (
+                <p className="rp-plan-criteria">通过标准：{drill.pass_criteria}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {integration ? (
+        <div className="rp-plan-integration">
+          <strong>{integration.scaffold_level === 'L4' ? '整合练习（可选）' : '可选进阶任务'}</strong>
+          <span>
+            {integration.name} · 预计 {integration.duration_sec} 秒 · {integration.scaffold_level}
+          </span>
+        </div>
+      ) : null}
+      {onGoTraining ? (
+        <button type="button" className="btn btn-primary btn-block" onClick={onGoTraining}>
+          去专业培训开始练习
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 function OisCard({ item, onReplay }) {
   const dimensionText = DIMENSION_LABEL[item.dimension] || '诊断';
   const severityText = SEVERITY_LABEL[item.severity] || '';
-  const severityKey = ['low', 'medium', 'high'].includes(item.severity)
-    ? item.severity
-    : 'low';
+  const severityKey = ['low', 'medium', 'high'].includes(item.severity) ? item.severity : 'low';
   const visualTag = getVisualTag(item);
+  const dimensionKey = ['pronunciation', 'fluency', 'prosody', 'content'].includes(item.dimension)
+    ? item.dimension
+    : 'other';
 
   return (
-    <article className="rp-card">
+    <article className={`rp-card rp-card-${dimensionKey}`}>
       <div className="rp-card-head">
         <div className="rp-card-title">
           <span className="rp-dim">{dimensionText}</span>
@@ -80,11 +200,9 @@ function OisCard({ item, onReplay }) {
             </span>
           ) : null}
         </div>
-        <span
-          className={`rp-badge rp-badge-${severityKey}`}
-          aria-label={`严重程度 ${item.severity}`}
-        >
-          {item.severity}{severityText ? ` · ${severityText}` : ''}
+        <span className={`rp-badge rp-badge-${severityKey}`} aria-label={`严重程度 ${item.severity}`}>
+          {item.severity}
+          {severityText ? ` · ${severityText}` : ''}
         </span>
       </div>
 
@@ -117,9 +235,18 @@ function OisCard({ item, onReplay }) {
   );
 }
 
-export default function ReportPage({ data, onBack, isDemo = false, audioUrl = null }) {
+export default function ReportPage({
+  data,
+  onBack,
+  isDemo = false,
+  audioUrl = null,
+  plan = null,
+  planError = '',
+  onGoTraining,
+}) {
   const [replayMessage, setReplayMessage] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef(null);
 
@@ -169,6 +296,7 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
   const sessionMeta = data && data.session_meta ? data.session_meta : null;
   const transcript = data && data.transcript ? data.transcript : null;
   const items = data && Array.isArray(data.items) ? data.items : [];
+  const skillStates = data && Array.isArray(data.skill_states) ? data.skill_states : [];
   const durationSec = sessionMeta ? sessionMeta.duration_sec : null;
   const anxietyBefore = sessionMeta ? sessionMeta.anxiety_before : null;
   const overallLevel = data ? data.overall_scaffold_level : null;
@@ -176,34 +304,35 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
   return (
     <main className="rp-page">
       <header className="rp-topbar">
-        <div>
-          <h1>诊断报告</h1>
-          <p>SpeakLoop · 逐条可回源的 OIS 反馈</p>
-        </div>
-        <button type="button" className="rp-back" onClick={onBack}>
-          返回录音
+        <button type="button" className="rp-back" onClick={onBack} aria-label="返回上一页">
+          <ArrowLeftIcon />
+          <span>返回</span>
         </button>
+        <div className="rp-topbar-title">
+          <h1>诊断报告</h1>
+          <p>逐条可回源的 OIS 反馈</p>
+        </div>
       </header>
 
       {isDemo ? (
-        <p className="rp-banner">演示数据 · 仅用于开发预览，不代表真实诊断结果</p>
+        <p className="rp-banner">演示数据（DEV-ONLY）· 仅用于预览页面渲染，不代表真实诊断结果</p>
       ) : null}
+
+      <ConsistencyBanner isDemo={isDemo} transcript={transcript} items={items} onBack={onBack} />
 
       <section className="rp-overview">
         <div className="rp-overview-item">
-          <span className="rp-overview-label">录音时长 duration_sec</span>
+          <span className="rp-overview-label">录音时长</span>
           <strong className="rp-overview-value">{formatSeconds(durationSec)}</strong>
         </div>
         <div className="rp-overview-item">
-          <span className="rp-overview-label">练习前紧张自评 anxiety_before</span>
+          <span className="rp-overview-label">练习前紧张自评</span>
           <strong className="rp-overview-value">
-            {anxietyBefore === null || anxietyBefore === undefined
-              ? '未填写'
-              : `${anxietyBefore} / 5`}
+            {anxietyBefore === null || anxietyBefore === undefined ? '未填写' : `${anxietyBefore} / 5`}
           </strong>
         </div>
         <div className="rp-overview-item">
-          <span className="rp-overview-label">建议总台阶 overall_scaffold_level</span>
+          <span className="rp-overview-label">建议总台阶</span>
           <strong className="rp-overview-value">{overallLevel || '未提供'}</strong>
         </div>
         <div className="rp-overview-item">
@@ -212,7 +341,7 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
         </div>
       </section>
 
-      {transcript && transcript.full_text ? (
+      {transcript && transcript.full_text && !isDemo ? (
         <section className="rp-transcript">
           <button
             type="button"
@@ -221,9 +350,7 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
           >
             {showTranscript ? '收起逐字稿' : '查看逐字稿（transcript.full_text）'}
           </button>
-          {showTranscript ? (
-            <p className="rp-transcript-text">{transcript.full_text}</p>
-          ) : null}
+          {showTranscript ? <p className="rp-transcript-text">{transcript.full_text}</p> : null}
         </section>
       ) : null}
 
@@ -242,13 +369,45 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
         </div>
       )}
 
+      {!isDemo ? (
+        <PlanSection plan={plan} planError={planError} onGoTraining={onGoTraining} />
+      ) : null}
+
+      {skillStates.length > 0 ? (
+        <section className="rp-skills">
+          <h2 className="rp-skills-title">本次技能状态</h2>
+          <div className="rp-skill-list">
+            {skillStates.map((state) => (
+              <div className="rp-skill-item" key={state.skill_id}>
+                <div className="rp-skill-head">
+                  <strong>{state.skill_id}</strong>
+                  <span className="rp-skill-status">{state.status}</span>
+                </div>
+                <span className="rp-skill-meta">
+                  上次得分 {typeof state.last_score === 'number' ? state.last_score.toFixed(2) : '—'} · 累计{' '}
+                  {state.attempts} 次
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {audioUrl ? (
         <div className="rp-player">
           {/* Local object URL only; never uploaded. Kept small and silent until replay. */}
-          <audio ref={audioRef} src={audioUrl} preload="metadata" onEnded={() => setIsPlaying(false)} onPause={() => setIsPlaying(false)} />
+          <audio
+            ref={audioRef}
+            src={audioUrl}
+            preload="metadata"
+            onEnded={() => setIsPlaying(false)}
+            onPause={() => setIsPlaying(false)}
+          />
           <span className="rp-player-label">本地录音回放</span>
           {isPlaying ? (
-            <button type="button" className="rp-player-stop" onClick={handlePause}>暂停</button>
+            <button type="button" className="rp-player-stop" onClick={handlePause}>
+              暂停
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -257,11 +416,18 @@ export default function ReportPage({ data, onBack, isDemo = false, audioUrl = nu
         <p className="rp-replay-note" role="status">{replayMessage}</p>
       ) : null}
 
+      <details className="rp-json">
+        <summary>查看后端原始 JSON（调试）</summary>
+        <pre className="rp-json-pre">{JSON.stringify(data, null, 2)}</pre>
+      </details>
+
       <p className="rp-hint">
         卡片按后端返回顺序展示；OIS 三段与 evidence_ref 均为只读，页面不改写任何诊断文本。
         {audioUrl
           ? '「重听此处」从对应秒数播放你刚才的本地录音，音频不会上传。'
-          : '当前为演示数据，没有真实录音；「重听此处」只显示秒数定位提示。'}
+          : isDemo
+            ? '当前为演示数据，没有真实录音；「重听此处」只显示秒数定位提示。'
+            : '本次没有可回放的本地录音。'}
       </p>
     </main>
   );

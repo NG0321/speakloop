@@ -1,0 +1,81 @@
+import { MicIcon, ReportIcon } from '../components/icons.jsx';
+
+function formatDateTime(timestamp) {
+  if (!timestamp) return '刚刚';
+  try {
+    return new Date(timestamp).toLocaleString('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch (_) {
+    return '刚刚';
+  }
+}
+
+function formatDuration(seconds) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value)) return '—';
+  return `${value.toFixed(1)} 秒`;
+}
+
+/**
+ * 诊断报告列表：只展示本机当前会话中由 POST /diagnose 真实返回的报告。
+ * Demo fixtures are never listed here; they live behind the DEV-ONLY entry.
+ */
+export default function ReportsTab({ reports, onOpen, onStartTest }) {
+  const list = Array.isArray(reports) ? reports : [];
+
+  return (
+    <main className="tab-page reports-page">
+      <header className="tab-head">
+        <h1>诊断报告</h1>
+        <p>每一次开口，都留下可回看的记录</p>
+      </header>
+
+      {list.length === 0 ? (
+        <section className="empty-card">
+          <span className="empty-icon" aria-hidden="true">
+            <ReportIcon />
+          </span>
+          <h2>还没有诊断报告</h2>
+          <p>完成一次演讲测试后，报告会自动出现在这里。</p>
+          <button type="button" className="btn btn-primary" onClick={onStartTest}>
+            <MicIcon />
+            去开始演讲测试
+          </button>
+        </section>
+      ) : (
+        <>
+          <p className="tab-meta">本次会话共 {list.length} 份报告（仅保存在本机当前会话）</p>
+          <ul className="report-list">
+            {list.map((report) => {
+              const meta = report.data && report.data.session_meta ? report.data.session_meta : {};
+              const items = report.data && Array.isArray(report.data.items) ? report.data.items : [];
+              const overall = report.data ? report.data.overall_scaffold_level : null;
+              return (
+                <li key={report.id} className="report-item">
+                  <button
+                    type="button"
+                    className="report-item-btn"
+                    onClick={() => onOpen(report.id)}
+                  >
+                    <span className="report-item-main">
+                      <span className="report-item-time">{formatDateTime(report.createdAt)}</span>
+                      <strong>{items.length} 条诊断建议</strong>
+                      <span className="report-item-meta">
+                        时长 {formatDuration(meta.duration_sec)} · 建议台阶 {overall || '—'}
+                      </span>
+                    </span>
+                    <span className="report-item-arrow" aria-hidden="true">›</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </main>
+  );
+}

@@ -1,28 +1,25 @@
-/* Training page styles. All selectors are tp- prefixed and scoped to .tp-page
-   so the recording page and the report page keep their own styles. */
+/* Training tab styles. All selectors are tp- prefixed and scoped to .tp-page. */
 
 .tp-page {
-  --tp-radius: 16px;
-  --tp-ink: #23303b;
-  --tp-muted: #63717d;
+  --tp-radius: 18px;
+  --tp-ink: #111c2e;
+  --tp-muted: #64748b;
   --tp-surface: #ffffff;
-  --tp-bg: #f2f5f8;
-  --tp-line: #e2e8ee;
+  --tp-bg: #f3f6fb;
+  --tp-line: #e3e9f2;
   /* Two frozen colours (verification_checklists.md module 5). */
-  --tp-mastered: #2e7d32;
-  --tp-needs-review: #f9a825;
+  --tp-mastered: #16a34a;
+  --tp-needs-review: #f59e0b;
   /* Neutral placeholders only; semantic names pending Captain's freeze. */
-  --tp-neutral-a: #8b9bab;
-  --tp-neutral-b: #9a8fa8;
+  --tp-neutral-a: #94a3b8;
+  --tp-neutral-b: #a8a29e;
 
-  box-sizing: border-box;
-  max-width: 480px;
-  min-height: 100vh;
+  max-width: 520px;
   margin: 0 auto;
-  padding: 20px 16px 40px;
-  background: var(--tp-bg);
+  padding: 20px 16px 8px;
+  background: transparent;
   color: var(--tp-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-family: inherit;
   overflow-x: hidden;
 }
 
@@ -35,11 +32,12 @@
 .tp-page button {
   font: inherit;
   cursor: pointer;
-  padding: 9px 14px;
+  padding: 10px 14px;
   border: 1px solid transparent;
-  border-radius: 10px;
-  background: #2f6fed;
-  color: #fff;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .tp-page button:disabled {
@@ -49,16 +47,16 @@
 
 .tp-page .tp-secondary,
 .tp-page .tp-back {
-  background: #fff;
-  color: #2f6fed;
-  border-color: #c9d8f5;
+  background: #ffffff;
+  color: var(--brand, #2563eb);
+  border-color: #cddcff;
 }
 
 .tp-page code {
   font-size: 0.9em;
   background: #eef2f7;
-  padding: 1px 4px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
   overflow-wrap: anywhere;
 }
 
@@ -67,8 +65,10 @@
 }
 
 .tp-header h1 {
-  margin: 12px 0 4px;
-  font-size: 22px;
+  margin: 4px 0 4px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
 }
 
 .tp-header p {
@@ -78,12 +78,12 @@
 }
 
 .tp-demo-banner {
-  padding: 10px 12px;
+  padding: 10px 14px;
   margin-bottom: 12px;
   border-radius: 12px;
-  background: #fff5d9;
-  border: 1px solid #f0d894;
-  color: #7a5b12;
+  background: #fff5e5;
+  border: 1px solid #f4d7a5;
+  color: #92400e;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -91,7 +91,7 @@
 .tp-notice {
   /* Bottom-floating toast: stays visible after pass/fail submissions. */
   position: fixed;
-  bottom: 20px;
+  bottom: calc(var(--tabbar-h, 62px) + var(--safe-bottom, 0px) + 18px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 999;
@@ -99,8 +99,8 @@
   width: max-content;
   padding: 12px 18px;
   margin: 0;
-  border-radius: 24px;
-  background: #23303b;
+  border-radius: 999px;
+  background: #1f2937;
   color: #ffffff;
   font-size: 13px;
   line-height: 1.5;
@@ -113,7 +113,7 @@
   background: var(--tp-surface);
   border: 1px solid var(--tp-line);
   border-radius: var(--tp-radius);
-  box-shadow: 0 4px 14px rgba(35, 48, 59, 0.06);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
   padding: 16px;
   margin-bottom: 14px;
 }
@@ -121,6 +121,7 @@
 .tp-card h2 {
   margin: 0 0 12px;
   font-size: 17px;
+  font-weight: 800;
 }
 
 .tp-card h3 {
@@ -129,13 +130,13 @@
 }
 
 .tp-reason {
-  margin: 0 0 8px;
-  padding: 8px 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
   border-left: 3px solid var(--tp-needs-review);
-  border-radius: 6px;
-  background: #fff9e6;
-  font-size: 14px;
-  line-height: 1.6;
+  border-radius: 8px;
+  background: #fff9ec;
+  font-size: 13px;
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
@@ -152,7 +153,7 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #23303b;
+  background: #111c2e;
   color: #ffffff;
   font-size: 11px;
   font-weight: 600;
@@ -217,17 +218,25 @@
 .tp-today-list li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 9px 0;
+  gap: 3px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--tp-line);
   font-size: 14px;
+}
+
+.tp-today-list li:last-child {
+  border-bottom: none;
+}
+
+.tp-today-name {
+  font-weight: 600;
 }
 
 .tp-integration {
   padding: 12px;
   border-radius: 12px;
-  background: #eef7ef;
-  border: 1px solid #cfe6d3;
+  background: #e9f7ee;
+  border: 1px solid #bfe6cc;
 }
 
 /* Four-colour mastery matrix. Colour comes only from status. */
@@ -242,9 +251,9 @@
   flex-direction: column;
   gap: 3px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 14px;
   border-left: 6px solid var(--tp-neutral-a);
-  background: #f7f9fb;
+  background: #f7f9fc;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -253,10 +262,23 @@
   font-size: 15px;
 }
 
-.tp-cell-mastered { border-left-color: var(--tp-mastered); background: #eef7ef; }
-.tp-cell-needs-review { border-left-color: var(--tp-needs-review); background: #fff8e8; }
-.tp-cell-neutral-a { border-left-color: var(--tp-neutral-a); }
-.tp-cell-neutral-b { border-left-color: var(--tp-neutral-b); }
+.tp-cell-mastered {
+  border-left-color: var(--tp-mastered);
+  background: #eef8f2;
+}
+
+.tp-cell-needs-review {
+  border-left-color: var(--tp-needs-review);
+  background: #fff7e8;
+}
+
+.tp-cell-neutral-a {
+  border-left-color: var(--tp-neutral-a);
+}
+
+.tp-cell-neutral-b {
+  border-left-color: var(--tp-neutral-b);
+}
 
 .tp-cell-status {
   font-weight: 600;
@@ -284,7 +306,7 @@
 .tp-drill {
   padding: 14px;
   border: 1px solid var(--tp-line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fbfcfe;
 }
 
@@ -302,7 +324,7 @@
   background: #e8eefc;
   color: #2f4f9e;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .tp-buttons {
@@ -311,14 +333,21 @@
   margin-top: 10px;
 }
 
+.tp-buttons button {
+  flex: 1 1 0;
+}
+
 /* Primary auto-practice recording action. */
 .tp-page .tp-auto-btn {
   width: 100%;
-  background: #1f8a4c;
+  min-height: 46px;
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.22);
 }
 
 .tp-page .tp-auto-btn:disabled {
-  background: #6f9c80;
+  background: #86b79a;
+  box-shadow: none;
 }
 
 .tp-dev-only {
@@ -333,6 +362,20 @@
   cursor: pointer;
 }
 
+.tp-dev-only button {
+  padding: 7px 12px;
+  min-height: 36px;
+  font-size: 12px;
+  background: #ffffff;
+  color: var(--brand, #2563eb);
+  border-color: #cddcff;
+}
+
 @media (max-width: 360px) {
-  .tp-matrix { grid-template-columns: 1fr; }
+  .tp-header h1 {
+    font-size: 23px;
+  }
+  .tp-matrix {
+    grid-template-columns: 1fr;
+  }
 }

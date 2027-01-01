@@ -92,10 +92,22 @@ export class WavRecorder {
     this.onTrackEnded = null;
     this.onLimitReached = null;
     this.limitNotified = false;
+    // Local-only UI control: while paused the processor ignores incoming
+    // samples, so elapsedSec (frames / sampleRate) freezes and the 120s cap
+    // only counts recorded audio.
+    this.paused = false;
   }
 
   get elapsedSec() {
     return this.frames / this.actualSampleRate;
+  }
+
+  pause() {
+    this.paused = true;
+  }
+
+  resume() {
+    this.paused = false;
   }
 
   async start({ onTrackEnded, onLimitReached } = {}) {
@@ -108,6 +120,7 @@ export class WavRecorder {
     this.chunks = [];
     this.frames = 0;
     this.limitNotified = false;
+    this.paused = false;
     this.onTrackEnded = onTrackEnded || null;
     this.onLimitReached = onLimitReached || null;
 
@@ -146,6 +159,7 @@ export class WavRecorder {
     this.source = this.context.createMediaStreamSource(this.stream);
     this.processor = this.context.createScriptProcessor(PROCESSOR_BUFFER_SIZE, 1, 1);
     this.processor.onaudioprocess = (event) => {
+      if (this.paused) return;
       const channel = event.inputBuffer.getChannelData(0);
       this.chunks.push(new Float32Array(channel));
       this.frames += channel.length;

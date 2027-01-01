@@ -5,11 +5,7 @@ import {
   logDiagnosisResult,
   postDiagnose,
 } from './api/diagnose.js';
-import {
-  MAX_RECORD_SECONDS,
-  MIN_RECORD_SECONDS,
-  WavRecorder,
-} from './audio/wavRecorder.js';
+import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
 import ReportPage from './report/ReportPage.jsx';
 import { MOCK_DIAGNOSIS_RESULT } from './report/mockDiagnosisResult.js';
 import TrainingPage from './training/TrainingPage.jsx';
@@ -27,7 +23,12 @@ import {
   fetchTrainingToday,
   submitDrill,
 } from './api/training.js';
-import VisualPanel from './visual/VisualPanel.jsx';
+import RecordPage from './record/RecordPage.jsx';
+import TeleprompterPage from './record/TeleprompterPage.jsx';
+import ReportsTab from './reports/ReportsTab.jsx';
+import MePage from './me/MePage.jsx';
+import TabBar from './components/TabBar.jsx';
+import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
 import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
 
@@ -45,17 +46,8 @@ function upsertSkillItem(items, updated) {
 // Contract section 9: anonymous placeholder session id, no personal data.
 const SESSION_ID = 'sess-0001';
 const DEFAULT_REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
-
-const PHASE_LABEL = {
-  idle: '待机 · 尚未录音',
-  requesting: '正在申请麦克风权限…',
-  recording: '录音中',
-  stopped: '已停止 · 待上传',
-  uploading: '上传中 · 请稍候',
-  failed: '上传失败 · 可重试',
-  interrupted: '已中断，可重录',
-  done: '已完成 · 已拿到后端返回',
-};
+const ROOT_ROUTE = { name: 'record' };
+const TAB_ROUTE_NAMES = new Set(['record', 'training', 'reports', 'me']);
 
 const MIC_ERROR_TEXT = {
   NotAllowedError: '麦克风权限被拒绝，请在浏览器地址栏允许后重试。',
@@ -64,38 +56,31 @@ const MIC_ERROR_TEXT = {
   SecurityError: '当前环境不允许录音，请用 localhost 或 HTTPS 打开。',
 };
 
-function formatClock(seconds) {
-  const safe = Math.max(0, seconds);
-  const minutes = Math.floor(safe / 60);
-  const rest = safe - minutes * 60;
-  return `${String(minutes).padStart(2, '0')}:${rest.toFixed(1).padStart(4, '0')}`;
-}
-
 export default function App() {
-  // Local UI state only. These names never collide with contract fields
-  // (client_field_map.md section 3.4).
+  // ---- Recording form + session state (UI-only names, never contract fields)
   const [phase, setPhase] = useState('idle');
+  const [paused, setPaused] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [referenceText, setReferenceText] = useState(DEFAULT_REFERENCE_TEXT);
   const [anxietyBefore, setAnxietyBefore] = useState(3);
   const [scenarioParams, setScenarioParams] = useState({ ...DEFAULT_SCENARIO_PARAMS });
-  const [showScenario, setShowScenario] = useState(false);
   const [message, setMessage] = useState('');
   const [pendingBlob, setPendingBlob] = useState(null);
-  const [pendingDurationSec, setPendingDurationSec] = useState(0);
-  const [retryCount, setRetryCount] = useState(0);
-  const [successCount, setSuccessCount] = useState(0);
-  const [lastResult, setLastResult] = useState(null);
-  const [showJson, setShowJson] = useState(false);
-  // Minimal two-view switch. No router dependency is added; these are local UI
-  // state only, never written into any request or response.
-  const [view, setView] = useState('record');
-  const [reportData, setReportData] = useState(null);
-  const [reportIsDemo, setReportIsDemo] = useState(false);
+
+  // ---- In-memory session state for reports / training / demo fixtures
+  const [reports, setReports] = useState([]);
+  const [demoReport, setDemoReport] = useState(null);
   const [trainingData, setTrainingData] = useState(null);
   const [trainingIsDemo, setTrainingIsDemo] = useState(false);
-  // Local UI snapshot of the previous GET /skills read (D4 read-only compare).
+  const [trainingLoading, setTrainingLoading] = useState(false);
+  const [trainingError, setTrainingError] = useState('');
   const [previousSkills, setPreviousSkills] = useState(null);
+
+  // ---- In-app navigation stack (pushed into browser history so the Android
+  // hardware back button walks back through pages instead of exiting the app).
+  const { route, navigate, back } = useNavStack(ROOT_ROUTE);
+  const routeRef = useRef(route);
+  routeRef.current = route;
 
   // P1 optional camera-assisted analysis. Switch defaults to OFF; failures
   // degrade to a readable hint and never block the audio recording flow.
@@ -108,15 +93,16 @@ export default function App() {
     getUploadMetrics,
   } = visual;
 
-  // Local object URL for the last real recording. Used only by ReportPage's
-  // replay control; it is never sent to the backend or persisted.
-  const audioUrlRef = useRef(null);
-
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
   const abortRef = useRef(null);
   const trackEndedRef = useRef(() => {});
   const limitReachedRef = useRef(() => {});
+  // Local object URL for the latest real recording. Used only by ReportPage's
+  // replay control; it is never sent to the backend or persisted.
+  const audioUrlRef = useRef(null);
+  const reportsRef = useRef(reports);
+  reportsRef.current = reports;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -132,6 +118,23 @@ export default function App() {
     }, 100);
   }, [clearTimer]);
 
+  // ---- Fetch the backend's next-step plan after a successful diagnosis.
+  // plan values are stored read-only on the report entry; nothing is computed.
+  const fetchPlanForReport = useCallback((reportId, anxiety) => {
+    fetchTrainingToday({ sessionId: SESSION_ID, anxietyBefore: anxiety })
+      .then((plan) => {
+        setReports((prev) =>
+          prev.map((item) => (item.id === reportId ? { ...item, plan } : item)),
+        );
+      })
+      .catch((error) => {
+        const text = describeTrainingError(error);
+        setReports((prev) =>
+          prev.map((item) => (item.id === reportId ? { ...item, planError: text } : item)),
+        );
+      });
+  }, []);
+
   const upload = useCallback(
     async (blob) => {
       if (!blob) return;
@@ -144,7 +147,7 @@ export default function App() {
       const controller = new AbortController();
       abortRef.current = controller;
       setPhase('uploading');
-      setMessage('正在把这一整段录音一次性上传到 POST /diagnose…');
+      setMessage('');
       try {
         const payload = await postDiagnose({
           blob,
@@ -158,12 +161,31 @@ export default function App() {
           signal: controller.signal,
         });
         logDiagnosisResult(payload);
-        setLastResult(payload);
-        setSuccessCount((count) => count + 1);
+
+        const reportId = `report-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const entry = {
+          id: reportId,
+          createdAt: Date.now(),
+          data: payload,
+          audioUrl: audioUrlRef.current || null,
+          plan: null,
+          planError: '',
+          isDemo: false,
+        };
+        setReports((prev) => [entry, ...prev]);
+        setPendingBlob(null);
         setPhase('done');
-        const returnedId =
-          payload && payload.session_meta ? payload.session_meta.session_id : SESSION_ID;
-        setMessage(`已拿到后端返回，返回编号 ${returnedId}`);
+        setMessage('');
+
+        const reportRoute = { name: 'report', reportId };
+        if (routeRef.current && routeRef.current.name === 'teleprompter') {
+          // Teleprompter -> report replaces the teleprompter entry so back
+          // returns to the recording home instead of an empty teleprompter.
+          navigate(reportRoute, { replace: true });
+        } else {
+          navigate(reportRoute);
+        }
+        fetchPlanForReport(reportId, anxietyBefore);
       } catch (error) {
         if (error && error.name === 'AbortError') return;
         setPhase('failed');
@@ -173,7 +195,14 @@ export default function App() {
         abortRef.current = null;
       }
     },
-    [referenceText, scenarioParams, anxietyBefore, getUploadMetrics],
+    [
+      referenceText,
+      scenarioParams,
+      anxietyBefore,
+      getUploadMetrics,
+      navigate,
+      fetchPlanForReport,
+    ],
   );
 
   const finalizeRecording = useCallback(
@@ -182,12 +211,12 @@ export default function App() {
       // Finish local sampling before the upload; only aggregated numbers are
       // kept. No frame, video or photo is ever sent to the backend.
       stopVisual();
+      setPaused(false);
       const recorder = recorderRef.current;
       if (!recorder) return;
       const { blob, durationSec } = recorder.stop();
       recorderRef.current = null;
       setElapsedSec(durationSec);
-      setPendingDurationSec(durationSec);
 
       if (!blob || durationSec < MIN_RECORD_SECONDS) {
         setPendingBlob(null);
@@ -200,17 +229,9 @@ export default function App() {
         return;
       }
 
-      // Keep the local recording for retries; never clear it on failure.
-      // Build a local playback URL for the report page; revoke the previous one.
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      // Keep the local recording for replay/retry; never sent as a URL.
       audioUrlRef.current = URL.createObjectURL(blob);
       setPendingBlob(blob);
-      setPhase('stopped');
-      setMessage(
-        reason === 'limit'
-          ? '已达到 120 秒上限，自动停止，正在一次性上传…'
-          : '录音完成，正在一次性上传…',
-      );
       upload(blob);
     },
     [clearTimer, upload, stopVisual],
@@ -219,16 +240,16 @@ export default function App() {
   const handleTrackEnded = useCallback(() => {
     clearTimer();
     stopVisual();
+    setPaused(false);
     const recorder = recorderRef.current;
     if (recorder) {
       const { blob, durationSec } = recorder.stop();
       recorderRef.current = null;
       setElapsedSec(durationSec);
-      setPendingDurationSec(durationSec);
       setPendingBlob(blob && durationSec >= MIN_RECORD_SECONDS ? blob : null);
     }
     setPhase('interrupted');
-    setMessage('已中断，可重录（已录片段仍保留在页面，不用重新录一遍）。');
+    setMessage('已中断，可重录。');
   }, [clearTimer, stopVisual]);
 
   const handleLimitReached = useCallback(() => {
@@ -240,100 +261,111 @@ export default function App() {
   trackEndedRef.current = handleTrackEnded;
   limitReachedRef.current = handleLimitReached;
 
-  const handleStart = useCallback(async () => {
+  const beginRecording = useCallback(
+    async ({ fullscreen = false } = {}) => {
+      if (!referenceText.trim()) {
+        setMessage('请先填写英文参考稿，再开始测试。');
+        return;
+      }
+      // Close the consent-sheet history entry before asking for the mic.
+      if (routeRef.current && routeRef.current.name === 'record' && routeRef.current.consent) {
+        navigate({ name: 'record' }, { replace: true });
+      }
+      if (recorderRef.current) {
+        recorderRef.current.cancel();
+        recorderRef.current = null;
+      }
+      clearTimer();
+      setPendingBlob(null);
+      setElapsedSec(0);
+      setPaused(false);
+      setMessage('');
+      setPhase('requesting');
+
+      // P1: start local camera sampling alongside the audio recording. Any
+      // unsupported / denied / model failure degrades inside the hook and never
+      // blocks the microphone or the upload.
+      if (visualEnabled && visualStatus !== 'running') {
+        void startVisual();
+      }
+
+      const recorder = new WavRecorder();
+      recorderRef.current = recorder;
+      try {
+        await recorder.start({
+          onTrackEnded: () => trackEndedRef.current(),
+          onLimitReached: () => limitReachedRef.current(),
+        });
+        setPhase('recording');
+        startTimer();
+        if (fullscreen) navigate({ name: 'teleprompter' });
+      } catch (error) {
+        recorder.cancel();
+        recorderRef.current = null;
+        setPhase('idle');
+        const name = error && error.name ? error.name : '';
+        setMessage(MIC_ERROR_TEXT[name] || '无法开始录音，请检查麦克风权限后重试。');
+      }
+    },
+    [
+      referenceText,
+      clearTimer,
+      startTimer,
+      visualEnabled,
+      visualStatus,
+      startVisual,
+      navigate,
+    ],
+  );
+
+  const handleRequestStart = useCallback(() => {
     if (!referenceText.trim()) {
-      setMessage('请先填写英文参考稿。');
+      setMessage('请先填写英文参考稿，再开始测试。');
       return;
     }
-    if (recorderRef.current) {
-      recorderRef.current.cancel();
-      recorderRef.current = null;
-    }
-    clearTimer();
-    // A new attempt invalidates the previous local playback URL.
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
-    }
-    setPendingBlob(null);
-    setPendingDurationSec(0);
-    setLastResult(null);
-    setElapsedSec(0);
-    setRetryCount(0);
-    setShowJson(false);
-    setMessage('');
-    setPhase('requesting');
+    navigate({ name: 'record', consent: true });
+  }, [referenceText, navigate]);
 
-    // P1: start local camera sampling alongside the audio recording. Any
-    // unsupported / denied / model failure degrades inside the hook and never
-    // blocks the microphone or the upload.
-    if (visualEnabled && visualStatus !== 'running') {
-      void startVisual();
-    }
+  const handleConsentFullscreen = useCallback(() => {
+    void beginRecording({ fullscreen: true });
+  }, [beginRecording]);
 
-    const recorder = new WavRecorder();
-    recorderRef.current = recorder;
-    try {
-      await recorder.start({
-        onTrackEnded: () => trackEndedRef.current(),
-        onLimitReached: () => limitReachedRef.current(),
-      });
-      setPhase('recording');
-      startTimer();
-    } catch (error) {
-      recorder.cancel();
-      recorderRef.current = null;
-      setPhase('idle');
-      const name = error && error.name ? error.name : '';
-      setMessage(MIC_ERROR_TEXT[name] || '无法开始录音，请检查麦克风权限后重试。');
-    }
-  }, [referenceText, clearTimer, startTimer, visualEnabled, visualStatus, startVisual]);
+  const handleConsentDirect = useCallback(() => {
+    void beginRecording({ fullscreen: false });
+  }, [beginRecording]);
+
+  const handleConsentCancel = useCallback(() => {
+    back();
+  }, [back]);
 
   const handleStop = useCallback(() => {
     finalizeRecording('manual');
   }, [finalizeRecording]);
 
-  const handleUpload = useCallback(() => {
+  const handleRetry = useCallback(() => {
     if (pendingBlob) upload(pendingBlob);
   }, [pendingBlob, upload]);
 
-  const handleRetry = useCallback(() => {
-    if (!pendingBlob) return;
-    setRetryCount((count) => count + 1);
-    upload(pendingBlob);
-  }, [pendingBlob, upload]);
-
-  const handleReRecord = useCallback(() => {
-    handleStart();
-  }, [handleStart]);
+  const handlePauseToggle = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (!recorder) return;
+    if (recorder.paused) {
+      recorder.resume();
+      setPaused(false);
+    } else {
+      recorder.pause();
+      setPaused(true);
+    }
+  }, []);
 
   const updateScenario = useCallback((key, value) => {
     setScenarioParams((current) => ({ ...current, [key]: value }));
   }, []);
 
-  // The report page reads the backend payload verbatim. The demo entry is an
-  // explicit, labelled DEV-ONLY fixture - it never replaces a real response.
-  const openReport = useCallback((payload, isDemo) => {
-    setReportData(payload);
-    setReportIsDemo(Boolean(isDemo));
-    setView('report');
-  }, []);
-
-  const backToRecorder = useCallback(() => {
-    setView('record');
-  }, []);
-
-  // Training page uses the same zero-dependency view switch.
-  const openTraining = useCallback((bundle, isDemo) => {
-    setTrainingData(bundle);
-    setTrainingIsDemo(Boolean(isDemo));
-    setPreviousSkills(null);
-    setView('training');
-  }, []);
-
-  // Live path: read the three GET endpoints; no field is renamed or filled in.
-  const openLiveTraining = useCallback(async () => {
-    setMessage('正在读取 /skills、/drills 与 /training/today…');
+  // ---- Training tab ---------------------------------------------------------
+  const loadLiveTraining = useCallback(async () => {
+    setTrainingLoading(true);
+    setTrainingError('');
     try {
       const [skills, drills, today] = await Promise.all([
         fetchSkills(),
@@ -343,21 +375,53 @@ export default function App() {
       setTrainingData({ skills, drills, today });
       setTrainingIsDemo(false);
       setPreviousSkills(null);
-      setView('training');
-      setMessage('已读取训练页真实数据。');
     } catch (error) {
-      setMessage(
-        `训练页读取失败：${describeTrainingError(error)}（真实接口不可用时可用演示数据预览）`,
-      );
+      setTrainingError(describeTrainingError(error));
+    } finally {
+      setTrainingLoading(false);
     }
   }, [anxietyBefore]);
+
+  const goTab = useCallback(
+    (tab) => {
+      if (tab === 'record') {
+        if (routeRef.current.name !== 'record') navigate({ name: 'record' });
+        return;
+      }
+      if (tab === 'training') {
+        if (routeRef.current.name === 'training') {
+          if (trainingIsDemo) void loadLiveTraining();
+          return;
+        }
+        navigate({ name: 'training' });
+        void loadLiveTraining();
+        return;
+      }
+      if (routeRef.current.name === tab) return;
+      navigate({ name: tab });
+    },
+    [navigate, loadLiveTraining, trainingIsDemo],
+  );
+
+  const openTrainingDemo = useCallback(
+    (bundle) => {
+      setTrainingData(bundle);
+      setTrainingIsDemo(true);
+      setTrainingError('');
+      setTrainingLoading(false);
+      setPreviousSkills(null);
+      navigate({ name: 'training' });
+    },
+    [navigate],
+  );
 
   // D4: a second GET /skills read. The old items are kept as a read-only UI
   // snapshot; no score is computed, compared or turned into a conclusion.
   const refreshTrainingSkills = useCallback(async () => {
-    const current = trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
-      ? trainingData.skills.items
-      : [];
+    const current =
+      trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
+        ? trainingData.skills.items
+        : [];
     let fresh;
     if (trainingIsDemo) {
       fresh = MOCK_SKILLS_AFTER;
@@ -375,10 +439,10 @@ export default function App() {
   const handleSubmitDrill = useCallback(
     async (drillId, passed) => {
       // Snapshot the pre-submit /skills items as the D4 read-only baseline.
-      // Nothing is computed or turned into a conclusion here.
-      const before = trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
-        ? trainingData.skills.items
-        : [];
+      const before =
+        trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
+          ? trainingData.skills.items
+          : [];
 
       let response;
       if (trainingIsDemo) {
@@ -392,17 +456,13 @@ export default function App() {
         }
       }
 
-      // Immediate update: fold the returned skill_state into the matrix so a
-      // skill that was missing from an initially empty /skills now appears.
-      // data prop change re-seeds TrainingPage even if the refresh below fails.
       const updated = response && response.skill_state;
       if (updated) {
         setPreviousSkills(before);
         setTrainingData((bundle) => {
           if (!bundle) return bundle;
-          const current = bundle.skills && Array.isArray(bundle.skills.items)
-            ? bundle.skills.items
-            : [];
+          const current =
+            bundle.skills && Array.isArray(bundle.skills.items) ? bundle.skills.items : [];
           return {
             ...bundle,
             skills: { ...bundle.skills, items: upsertSkillItem(current, updated) },
@@ -410,10 +470,6 @@ export default function App() {
         });
       }
 
-      // Authoritative refresh: re-read GET /skills after a successful submit so
-      // the whole matrix reflects the backend list. Keep the pre-submit items
-      // as the comparison baseline. A failed refresh is non-fatal because the
-      // upsert above already updated the matrix from the submit response.
       if (!trainingIsDemo) {
         try {
           const fresh = await fetchSkills();
@@ -429,6 +485,37 @@ export default function App() {
     [trainingIsDemo, trainingData],
   );
 
+  // ---- Report history / demo report entries --------------------------------
+  const openReportById = useCallback(
+    (reportId) => {
+      navigate({ name: 'report', reportId });
+    },
+    [navigate],
+  );
+
+  const openDemoReport = useCallback(
+    (payload) => {
+      setDemoReport({
+        id: 'demo-report',
+        createdAt: Date.now(),
+        data: payload,
+        audioUrl: null,
+        plan: null,
+        planError: '',
+        isDemo: true,
+      });
+      navigate({ name: 'report', reportId: 'demo-report' });
+    },
+    [navigate],
+  );
+
+  const activeReport =
+    route.name === 'report'
+      ? route.reportId === 'demo-report'
+        ? demoReport
+        : reports.find((item) => item.id === route.reportId) || null
+      : null;
+
   useEffect(
     () => () => {
       clearTimer();
@@ -437,261 +524,157 @@ export default function App() {
         recorderRef.current.cancel();
         recorderRef.current = null;
       }
-      if (audioUrlRef.current) {
-        URL.revokeObjectURL(audioUrlRef.current);
-        audioUrlRef.current = null;
+      const urls = new Set();
+      if (audioUrlRef.current) urls.add(audioUrlRef.current);
+      for (const item of reportsRef.current) {
+        if (item.audioUrl) urls.add(item.audioUrl);
+      }
+      for (const url of urls) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch (_) {
+          /* already revoked */
+        }
       }
     },
     [clearTimer],
   );
 
-  const isRecording = phase === 'recording';
-  const isBusy = phase === 'requesting' || phase === 'uploading';
-  const canUpload = Boolean(pendingBlob) && !isRecording && !isBusy;
-
-  // All hooks are declared above, so these early returns stay hook-safe.
-  if (view === 'training' && trainingData) {
-    return (
-      <TrainingPage
-        data={trainingData}
-        isDemo={trainingIsDemo}
-        onBack={backToRecorder}
-        onSubmit={handleSubmitDrill}
-        onRefresh={refreshTrainingSkills}
-        previousSkills={previousSkills}
-      />
-    );
-  }
-
-  if (view === 'report' && reportData) {
-    return (
-      <ReportPage
-        data={reportData}
-        isDemo={reportIsDemo}
-        onBack={backToRecorder}
-        audioUrl={reportIsDemo ? null : audioUrlRef.current}
-      />
-    );
-  }
+  const showTabBar = TAB_ROUTE_NAMES.has(route.name);
 
   return (
-    <main className="page">
-      <header className="hero">
-        <h1>SpeakLoop · 录音页</h1>
-        <p>A-2 / 16kHz 单声道 · 录完一次性上传，不做实时分析</p>
-      </header>
-
-      <section className="card">
-        <div className={`status status-${phase}`}>
-          <span className="dot" aria-hidden="true" />
-          <span>{PHASE_LABEL[phase]}</span>
-        </div>
-
-        <div className="clock" aria-label="录音计时">
-          <strong>{formatClock(elapsedSec)}</strong>
-          <span> / {MAX_RECORD_SECONDS} 秒</span>
-        </div>
-
-        <div className="buttons">
-          <button type="button" onClick={handleStart} disabled={isRecording || isBusy}>
-            {phase === 'interrupted' ? '重录' : '开始录音'}
-          </button>
-          <button type="button" onClick={handleStop} disabled={!isRecording}>
-            停止录音
-          </button>
-        </div>
-
-        <div className="buttons">
-          <button type="button" className="secondary" onClick={handleUpload} disabled={!canUpload}>
-            上传到 /diagnose
-          </button>
-          <button type="button" className="secondary" onClick={handleRetry} disabled={!canUpload}>
-            重试{retryCount > 0 ? `（已重试 ${retryCount} 次）` : ''}
-          </button>
-        </div>
-
-        <VisualPanel
-          enabled={visual.enabled}
-          status={visual.status}
-          statusLabel={visual.statusLabel}
-          message={visual.message}
-          metrics={visual.metrics}
-          devInjected={visual.devInjected}
-          onToggle={visual.toggle}
-          onInjectDev={visual.injectDevMetrics}
-        />
-
-        {message ? (
-          <p className="notice" role="status">{message}</p>
-        ) : null}
-
-        {pendingBlob ? (
-          <p className="hint">
-            本地录音已保留：{pendingDurationSec.toFixed(1)} 秒。失败后可直接点「重试」，不用重新录。
-          </p>
-        ) : null}
-
-        <label className="field">
-          <span>英文参考稿（必填）</span>
-          <textarea
-            rows={3}
-            value={referenceText}
-            onChange={(event) => setReferenceText(event.target.value)}
+    <div className={`app-shell${showTabBar ? ' has-tabbar' : ''}`}>
+      <div className="app-content">
+        {route.name === 'record' ? (
+          <RecordPage
+            referenceText={referenceText}
+            onReferenceChange={setReferenceText}
+            anxietyBefore={anxietyBefore}
+            onAnxietyChange={setAnxietyBefore}
+            scenarioParams={scenarioParams}
+            onScenarioChange={updateScenario}
+            visual={visual}
+            phase={phase}
+            paused={paused}
+            elapsedSec={elapsedSec}
+            message={message}
+            consentOpen={Boolean(route.consent)}
+            canRetry={Boolean(pendingBlob)}
+            latestReportId={reports.length > 0 ? reports[0].id : null}
+            onRequestStart={handleRequestStart}
+            onConsentFullscreen={handleConsentFullscreen}
+            onConsentDirect={handleConsentDirect}
+            onConsentCancel={handleConsentCancel}
+            onStop={handleStop}
+            onPauseToggle={handlePauseToggle}
+            onEnterTeleprompter={() => navigate({ name: 'teleprompter' })}
+            onRetry={handleRetry}
+            onRestart={handleRequestStart}
+            onViewLatest={() => reports[0] && openReportById(reports[0].id)}
           />
-        </label>
-
-        <fieldset className="field">
-          <legend>练习前紧张自评 anxiety_before（1—5，必填）</legend>
-          <div className="range">
-            {[1, 2, 3, 4, 5].map((value) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="anxiety_before"
-                  value={value}
-                  checked={anxietyBefore === value}
-                  onChange={() => setAnxietyBefore(value)}
-                />
-                {value}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <button type="button" className="link" onClick={() => setShowScenario((value) => !value)}>
-          {showScenario ? '收起场景设置' : '展开场景设置'}
-        </button>
-
-        {showScenario ? (
-          <div className="scenario">
-            <label>
-              限时秒数 time_pressure（≥ 0，单位秒）
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                value={scenarioParams.time_pressure}
-                onChange={(event) =>
-                  updateScenario('time_pressure', Math.max(0, Number(event.target.value) || 0))
-                }
-              />
-            </label>
-            <label>
-              观众人数 audience_size（≥ 0）
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={scenarioParams.audience_size}
-                onChange={(event) =>
-                  updateScenario('audience_size', Math.max(0, Math.floor(Number(event.target.value) || 0)))
-                }
-              />
-            </label>
-            <label>
-              环境噪声 noise_level（仅三值）
-              <select
-                value={scenarioParams.noise_level}
-                onChange={(event) => updateScenario('noise_level', event.target.value)}
-              >
-                <option value="quiet">quiet</option>
-                <option value="moderate">moderate</option>
-                <option value="noisy">noisy</option>
-              </select>
-            </label>
-            <label className="inline">
-              <input
-                type="checkbox"
-                checked={scenarioParams.interruption}
-                onChange={(event) => updateScenario('interruption', event.target.checked)}
-              />
-              interruption
-            </label>
-            <label className="inline">
-              <input
-                type="checkbox"
-                checked={scenarioParams.qa_pressure}
-                onChange={(event) => updateScenario('qa_pressure', event.target.checked)}
-              />
-              qa_pressure
-            </label>
-            <p className="hint">仅以上五字段；v1 不含 reaction_style。</p>
-          </div>
         ) : null}
-      </section>
 
-      <section className="card">
-        <h2>后端返回（本页只打印 JSON）</h2>
-        <p className="metric">连续拿到后端返回：<strong>{successCount}</strong> 次</p>
-        <div className="buttons">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => openReport(lastResult, false)}
-            disabled={!lastResult}
-          >
-            查看诊断报告
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => openReport(MOCK_DIAGNOSIS_RESULT, true)}
-          >
-            用演示数据预览报告
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => openReport(DEV_VISUAL_REPORT_RESULT, true)}
-          >
-            用演示数据预览视觉建议
-          </button>
-        </div>
-        <p className="hint">「演示数据」是写死的开发夹具，仅用于预览报告页渲染，不会代替后端真实返回；「视觉建议」同样为显式 DEV-ONLY 夹具。</p>
-        {lastResult ? (
-          <>
-            <p className="metric">
-              返回编号：<code>{lastResult.session_meta ? lastResult.session_meta.session_id : SESSION_ID}</code>
-            </p>
-            <button type="button" className="link" onClick={() => setShowJson((value) => !value)}>
-              {showJson ? '收起 JSON' : '查看 JSON'}
-            </button>
-            {showJson ? (
-              <pre className="json">{JSON.stringify(lastResult, null, 2)}</pre>
-            ) : null}
-            <p className="hint">完整 JSON 已同时打印到浏览器控制台（F12）。OIS 卡片由报告页单独渲染，本页只打印 JSON。</p>
-          </>
-        ) : (
-          <p className="hint">还没有拿到后端返回。录一段音并上传后，这里会显示返回编号。</p>
-        )}
-      </section>
+        {route.name === 'teleprompter' ? (
+          <TeleprompterPage
+            referenceText={referenceText}
+            elapsedSec={elapsedSec}
+            phase={phase}
+            paused={paused}
+            message={message}
+            onBack={back}
+            onPauseToggle={handlePauseToggle}
+            onSubmit={handleStop}
+            onRetry={handleRetry}
+          />
+        ) : null}
 
-      <section className="card">
-        <h2>训练页</h2>
-        <div className="buttons">
-          <button type="button" className="secondary" onClick={openLiveTraining}>
-            用真实接口打开训练页
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => openTraining(MOCK_TRAINING_DATA, true)}
-          >
-            用演示数据预览训练页
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => openTraining(MOCK_TRAINING_DATA_LOW, true)}
-          >
-            演示数据（低焦虑对照）
-          </button>
-        </div>
-        <p className="hint">
-          「真实接口」读取 GET /skills、GET /drills、GET /training/today；
-          /training/today 的 anxiety_before 取本页上方已采集的自评值。三个「演示」入口均写死并标注 DEV-ONLY。
-        </p>
-      </section>
-    </main>
+        {route.name === 'training' ? (
+          trainingData ? (
+            <>
+              {trainingLoading || trainingError ? (
+                <p className={`tab-toast${trainingError ? ' is-error' : ''}`} role="status">
+                  {trainingError ? `训练数据刷新失败：${trainingError}` : '正在刷新训练数据…'}
+                </p>
+              ) : null}
+              <TrainingPage
+                data={trainingData}
+                isDemo={trainingIsDemo}
+                onSubmit={handleSubmitDrill}
+                onRefresh={refreshTrainingSkills}
+                previousSkills={previousSkills}
+              />
+            </>
+          ) : (
+            <main className="tab-page">
+              <header className="tab-head">
+                <h1>专业培训</h1>
+                <p>微练习 · 掌握进度 · 今日训练计划</p>
+              </header>
+              {trainingLoading ? (
+                <div className="state-card" role="status">
+                  <span className="spinner" aria-hidden="true" />
+                  <strong>正在读取训练数据…</strong>
+                </div>
+              ) : null}
+              {!trainingLoading && trainingError ? (
+                <div className="state-card state-error" role="alert">
+                  <strong>训练数据读取失败</strong>
+                  <span>{trainingError}</span>
+                  <button type="button" className="btn btn-primary" onClick={loadLiveTraining}>
+                    重试
+                  </button>
+                </div>
+              ) : null}
+            </main>
+          )
+        ) : null}
+
+        {route.name === 'reports' ? (
+          <ReportsTab
+            reports={reports}
+            onOpen={openReportById}
+            onStartTest={() => goTab('record')}
+          />
+        ) : null}
+
+        {route.name === 'me' ? (
+          <MePage
+            reportCount={reports.length}
+            latestOverall={
+              reports[0] && reports[0].data ? reports[0].data.overall_scaffold_level : null
+            }
+            onOpenDemoReport={() => openDemoReport(MOCK_DIAGNOSIS_RESULT)}
+            onOpenDemoVisual={() => openDemoReport(DEV_VISUAL_REPORT_RESULT)}
+            onOpenDemoTraining={() => openTrainingDemo(MOCK_TRAINING_DATA)}
+            onOpenDemoTrainingLow={() => openTrainingDemo(MOCK_TRAINING_DATA_LOW)}
+          />
+        ) : null}
+
+        {route.name === 'report' ? (
+          activeReport ? (
+            <ReportPage
+              data={activeReport.data}
+              isDemo={Boolean(activeReport.isDemo)}
+              audioUrl={activeReport.audioUrl || null}
+              plan={activeReport.plan}
+              planError={activeReport.planError || ''}
+              onBack={back}
+              onGoTraining={() => goTab('training')}
+            />
+          ) : (
+            <main className="tab-page">
+              <div className="state-card state-error" role="alert">
+                <strong>报告不存在或已失效</strong>
+                <button type="button" className="btn btn-primary" onClick={back}>
+                  返回上一页
+                </button>
+              </div>
+            </main>
+          )
+        ) : null}
+      </div>
+
+      {showTabBar ? <TabBar active={route.name} onChange={goTab} /> : null}
+    </div>
   );
 }

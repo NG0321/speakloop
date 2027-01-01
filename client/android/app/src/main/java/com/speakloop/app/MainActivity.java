@@ -3,6 +3,7 @@ package com.speakloop.app;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -16,6 +17,21 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestRecordAudioPermission();
+    }
+
+    // Hardware back first walks the in-app navigation stack (the React app
+    // pushes a browser history entry for every page). Only when there is no
+    // in-app history left does it fall back to the default exit behaviour.
+    @Override
+    public void onBackPressed() {
+        if (bridge != null) {
+            WebView webView = bridge.getWebView();
+            if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+                return;
+            }
+        }
+        super.onBackPressed();
     }
 
     // getUserMedia() in the WebView needs the dangerous RECORD_AUDIO permission

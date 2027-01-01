@@ -1,0 +1,351 @@
+import { useEffect, useRef, useState } from 'react';
+import { MAX_RECORD_SECONDS } from '../audio/wavRecorder.js';
+import VisualPanel from '../visual/VisualPanel.jsx';
+import { MicIcon } from '../components/icons.jsx';
+
+/**
+ * 演讲测试首页：参考稿 + 紧张自评 + 场景参数 + 摄像头辅助 + 录音状态。
+ *
+ * UI-only component: it never generates or rewrites any contract field.
+ * Reference text and anxiety values are passed to App, which sends them
+ * unchanged to POST /diagnose.
+ */
+
+const ANXIETY_LABEL = Object.freeze({
+  1: '很放松',
+  2: '比较放松',
+  3: '一般',
+  4: '有点紧张',
+  5: '很紧张',
+});
+
+function formatClock(seconds) {
+  const safe = Math.max(0, seconds);
+  const minutes = Math.floor(safe / 60);
+  const rest = safe - minutes * 60;
+  return `${String(minutes).padStart(2, '0')}:${rest.toFixed(1).padStart(4, '0')}`;
+}
+
+export default function RecordPage({
+  referenceText,
+  onReferenceChange,
+  anxietyBefore,
+  onAnxietyChange,
+  scenarioParams,
+  onScenarioChange,
+  visual,
+  phase,
+  paused,
+  elapsedSec,
+  message,
+  consentOpen,
+  canRetry,
+  latestReportId,
+  onRequestStart,
+  onConsentFullscreen,
+  onConsentDirect,
+  onConsentCancel,
+  onStop,
+  onPauseToggle,
+  onEnterTeleprompter,
+  onRetry,
+  onRestart,
+  onViewLatest,
+}) {
+  const textareaRef = useRef(null);
+  const [refError, setRefError] = useState(false);
+
+  useEffect(() => {
+    if (refError && referenceText.trim()) setRefError(false);
+  }, [refError, referenceText]);
+
+  const handleStartClick = () => {
+    if (!referenceText.trim()) {
+      setRefError(true);
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        if (typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+      return;
+    }
+    setRefError(false);
+    onRequestStart();
+  };
+
+  const showSession =
+    phase === 'recording' ||
+    phase === 'requesting' ||
+    phase === 'uploading' ||
+    phase === 'interrupted' ||
+    (phase === 'failed' && canRetry);
+
+  const isBusy = phase === 'requesting' || phase === 'uploading';
+
+  return (
+    <main className="rec-page">
+      <header className="rec-hero">
+        <span className="rec-logo" aria-hidden="true">
+          <MicIcon />
+        </span>
+        <div className="rec-hero-text">
+          <h1>SpeakLoop</h1>
+          <p>AI 英语演讲陪练 · 先开口，再变好</p>
+        </div>
+      </header>
+
+      {phase === 'done' && latestReportId && onViewLatest ? (
+        <section className="rec-done-card">
+          <div className="rec-done-text">
+            <strong>上一次诊断已完成</strong>
+            <span>报告已生成，可随时回看建议与培养方案。</span>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onViewLatest}>
+            查看报告
+          </button>
+        </section>
+      ) : null}
+
+      {showSession ? (
+        <section className="rec-card rec-session">
+          {phase === 'recording' ? (
+            <>
+              <div className="rec-live">
+                <span className={`rec-live-dot${paused ? ' is-paused' : ''}`} aria-hidden="true" />
+                <div className="rec-live-text">
+                  <strong>{paused ? '录音已暂停' : '正在录音'}</strong>
+                  <span>{paused ? '点「继续」恢复录音' : '保持自然语速，结束后自动生成报告'}</span>
+                </div>
+              </div>
+              <div className="rec-clock" aria-label="录音计时">
+                <strong>{formatClock(elapsedSec)}</strong>
+                <span> / {MAX_RECORD_SECONDS} 秒</span>
+              </div>
+              <div className="rec-script-preview" aria-label="当前参考稿">
+                {referenceText}
+              </div>
+              <div className="rec-actions">
+                <button type="button" className="btn btn-secondary" onClick={onPauseToggle}>
+                  {paused ? '继续' : '暂停'}
+                </button>
+                <button type="button" className="btn btn-primary" onClick={onStop}>
+                  停止并提交
+                </button>
+              </div>
+              <button type="button" className="btn btn-ghost btn-block" onClick={onEnterTeleprompter}>
+                全屏提词看稿
+              </button>
+            </>
+          ) : null}
+
+          {phase === 'requesting' ? (
+            <div className="rec-state">
+              <span className="spinner" aria-hidden="true" />
+              <strong>正在申请麦克风权限…</strong>
+              <span>如果弹出授权提示，请选择「允许」</span>
+            </div>
+          ) : null}
+
+          {phase === 'uploading' ? (
+            <div className="rec-state">
+              <span className="spinner" aria-hidden="true" />
+              <strong>正在上传录音并生成诊断报告…</strong>
+              <span>稍等片刻，完成后会自动打开报告</span>
+            </div>
+          ) : null}
+
+          {phase === 'interrupted' ? (
+            <div className="rec-state">
+              <strong className="rec-state-warn">录音被中断</strong>
+              <span>{message || '已中断，可重新录一次。'}</span>
+              <button type="button" className="btn btn-primary btn-block" onClick={onRestart}>
+                重新开始
+              </button>
+            </div>
+          ) : null}
+
+          {phase === 'failed' && canRetry ? (
+            <div className="rec-state">
+              <strong className="rec-state-error">上传失败</strong>
+              <span>{message || '网络不稳定，本地录音已保留，可直接重试。'}</span>
+              <div className="rec-actions">
+                <button type="button" className="btn btn-secondary" onClick={onRestart}>
+                  重新录制
+                </button>
+                <button type="button" className="btn btn-primary" onClick={onRetry}>
+                  重试上传
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <>
+          {(phase === 'idle' || phase === 'stopped') && message && !consentOpen ? (
+            <p className="rec-alert" role="alert">{message}</p>
+          ) : null}
+
+          <section className="rec-card">
+            <div className="rec-card-head">
+              <h2>英文参考稿</h2>
+              <span className="rec-required">必填</span>
+            </div>
+            <textarea
+              ref={textareaRef}
+              className={`rec-textarea${refError ? ' has-error' : ''}`}
+              rows={5}
+              placeholder="粘贴或输入你准备朗读的英文演讲稿…"
+              value={referenceText}
+              aria-invalid={refError}
+              aria-label="英文参考稿（必填）"
+              onChange={(event) => onReferenceChange(event.target.value)}
+            />
+            {refError ? (
+              <p className="rec-error" role="alert">请先填写英文参考稿，再开始测试。</p>
+            ) : (
+              <p className="rec-hint">系统会对照这份稿件，检查本次朗读是否偏离文本。</p>
+            )}
+          </section>
+
+          <section className="rec-card">
+            <h2>练习前紧张度</h2>
+            <p className="rec-hint">1 很放松 · 5 很紧张，记录你开口前的状态。</p>
+            <div className="anxiety-row" role="radiogroup" aria-label="练习前紧张自评">
+              {[1, 2, 3, 4, 5].map((value) => {
+                const active = anxietyBefore === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`anxiety-chip${active ? ' is-active' : ''}`}
+                    onClick={() => onAnxietyChange(value)}
+                  >
+                    <strong>{value}</strong>
+                    <span>{ANXIETY_LABEL[value]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <details className="rec-details">
+            <summary>更多设置（场景参数 · 摄像头辅助分析）</summary>
+            <div className="rec-details-body">
+              <div className="rec-scenario">
+                <label>
+                  限时秒数 time_pressure（≥ 0）
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={scenarioParams.time_pressure}
+                    onChange={(event) =>
+                      onScenarioChange('time_pressure', Math.max(0, Number(event.target.value) || 0))
+                    }
+                  />
+                </label>
+                <label>
+                  观众人数 audience_size（≥ 0）
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={scenarioParams.audience_size}
+                    onChange={(event) =>
+                      onScenarioChange(
+                        'audience_size',
+                        Math.max(0, Math.floor(Number(event.target.value) || 0)),
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  环境噪声 noise_level
+                  <select
+                    value={scenarioParams.noise_level}
+                    onChange={(event) => onScenarioChange('noise_level', event.target.value)}
+                  >
+                    <option value="quiet">quiet</option>
+                    <option value="moderate">moderate</option>
+                    <option value="noisy">noisy</option>
+                  </select>
+                </label>
+                <label className="inline">
+                  <input
+                    type="checkbox"
+                    checked={scenarioParams.interruption}
+                    onChange={(event) => onScenarioChange('interruption', event.target.checked)}
+                  />
+                  interruption
+                </label>
+                <label className="inline">
+                  <input
+                    type="checkbox"
+                    checked={scenarioParams.qa_pressure}
+                    onChange={(event) => onScenarioChange('qa_pressure', event.target.checked)}
+                  />
+                  qa_pressure
+                </label>
+              </div>
+              <div className="rec-visual-wrap">
+                <VisualPanel
+                  enabled={visual.enabled}
+                  status={visual.status}
+                  statusLabel={visual.statusLabel}
+                  message={visual.message}
+                  metrics={visual.metrics}
+                  devInjected={visual.devInjected}
+                  onToggle={visual.toggle}
+                  onInjectDev={visual.injectDevMetrics}
+                />
+              </div>
+            </div>
+          </details>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-hero rec-start-btn"
+            onClick={handleStartClick}
+            disabled={isBusy}
+          >
+            <MicIcon />
+            开始演讲测试
+          </button>
+          <p className="rec-footnote">录音上限 120 秒；结束后自动上传并生成诊断报告。</p>
+        </>
+      )}
+
+      {consentOpen ? (
+        <div
+          className="sheet-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onConsentCancel();
+          }}
+        >
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+            <h3 id="consent-title">录音时全屏显示参考稿？</h3>
+            <p>
+              开启后会自动进入全屏提词页面：参考稿字号更大、更好读，屏幕底部有「暂停 / 提交」按钮，方便边看稿边录音。
+            </p>
+            <div className="sheet-actions">
+              <button type="button" className="btn btn-primary btn-block" onClick={onConsentFullscreen}>
+                全屏提词并开始
+              </button>
+              <button type="button" className="btn btn-secondary btn-block" onClick={onConsentDirect}>
+                直接开始录音
+              </button>
+              <button type="button" className="btn btn-ghost btn-block" onClick={onConsentCancel}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </main>
+  );
+}

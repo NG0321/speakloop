@@ -174,7 +174,7 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
         单元编号 <code>{drill.id}</code>（提交路径参数）
       </p>
       {isDemo ? (
-        <p className="tp-meta">演示模式不发起真实录音测评；请从录音页用真实接口打开训练页。</p>
+        <p className="tp-meta">演示模式不发起真实录音测评；请从底部「专业培训」进入真实训练。</p>
       ) : (
         <>
           <div className="tp-buttons">
@@ -217,7 +217,6 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
 export default function TrainingPage({
   data,
   isDemo,
-  onBack,
   onSubmit,
   onRefresh,
   previousSkills,
@@ -308,11 +307,8 @@ export default function TrainingPage({
   return (
     <main className="tp-page">
       <header className="tp-header">
-        <button type="button" className="tp-back" onClick={onBack}>
-          ← 返回录音页
-        </button>
-        <h1>SpeakLoop · 训练页</h1>
-        <p>微练习列表 · 掌握矩阵 · 今日训练聚合</p>
+        <h1>专业培训</h1>
+        <p>微练习 · 掌握进度 · 今日训练计划</p>
       </header>
 
       {isDemo ? (
