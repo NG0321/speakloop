@@ -68,6 +68,14 @@ from .pipeline.recommender import (
     record_history,
     score_drills,
 )
+from .pipeline.shadow_scoring import (
+    ShadowScoreRequest,
+    ShadowScoreResponse,
+    ShadowSummaryRequest,
+    ShadowSummaryResponse,
+    score_shadow_sentence,
+    summarize_shadow,
+)
 
 log = logging.getLogger(__name__)
 
@@ -1045,3 +1053,28 @@ async def training_today(
         integration_task=integration_task,
         reason=reason,
     )
+
+
+# ---------------------------------------------------------------------------
+# Shadowing mode (HTTP-layer extension, api.md section 8)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/shadow/score", response_model=ShadowScoreResponse)
+async def shadow_score(payload: ShadowScoreRequest) -> ShadowScoreResponse:
+    """Score one shadowed sentence from numeric features only (no audio)."""
+    _check_session_id(payload.session_id)
+    if payload.mode == "audio" and payload.reference is None:
+        raise ApiError(
+            400,
+            "INVALID_REQUEST",
+            "reference features are required when mode is audio.",
+        )
+    return score_shadow_sentence(payload)
+
+
+@app.post("/shadow/summary", response_model=ShadowSummaryResponse)
+async def shadow_summary(payload: ShadowSummaryRequest) -> ShadowSummaryResponse:
+    """Aggregate practised sentence results into one experience summary."""
+    _check_session_id(payload.session_id)
+    return summarize_shadow(payload)

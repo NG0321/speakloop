@@ -88,6 +88,22 @@ export async function listAllVideos() {
   }
 }
 
+/** One saved entry by id, or null when missing / storage unavailable. */
+export async function getVideo(id) {
+  if (!id) return null;
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const request = tx.objectStore(STORE).get(id);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => resolve(null);
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * Add one entry. A local video wins over a link:
  * - `local.source === 'native'`: the file already sits in app storage and only

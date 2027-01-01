@@ -13,6 +13,7 @@ import {
   statusPlain,
 } from '../labels.js';
 import { formatReportTimeFull, reportTone } from './reportCategories.js';
+import { SCENARIO_PRESETS, matchPreset, scenarioSummary } from '../record/scenarios.js';
 
 /**
  * Report page.
@@ -538,6 +539,295 @@ function OisCard({ item, onReplay, defaultOpen = false }) {
   );
 }
 
+// Default visual reference lines (mirror of data/visual_benchmarks.json) used
+// only to explain how the scenario shifts them. The backend still decides
+// every diagnosis; nothing on this page computes a pass/fail.
+const VISUAL_RULE_BASE = Object.freeze({
+  eye: 0.6,
+  headDown: 0.3,
+  gesture: 0.2,
+  expression: 0.25,
+});
+
+function parseScenarioParams(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Display-only mirror of visual_diagnosis._resolve_scenario_profile: only
+ * audience_size selects a weighting tier. Kept in sync with the backend so the
+ * report can explain why two scenarios produce different camera feedback.
+ */
+function visualProfileFor(audienceSize) {
+  const size = Number(audienceSize);
+  if (!Number.isFinite(size)) return null;
+  if (size >= 100) {
+    return {
+      label: '竞赛演讲',
+      note: '更重视眼神对视，手势要求放轻',
+      eye: 1.08,
+      gesture: 0.7,
+      expression: 1.0,
+      gestureCap: 'low',
+    };
+  }
+  if (size >= 10) {
+    return {
+      label: '做报告 / 汇报',
+      note: '更重视手势和表情变化',
+      eye: 1.0,
+      gesture: 1.25,
+      expression: 1.1,
+      gestureCap: null,
+    };
+  }
+  if (size >= 1) {
+    return {
+      label: '面试 / 口语考试',
+      note: '更重视眼神交流，手势要求放轻',
+      eye: 1.05,
+      gesture: 0.85,
+      expression: 1.0,
+      gestureCap: 'low',
+    };
+  }
+  return null;
+}
+
+function pctLabel(ratio) {
+  const value = Number((ratio * 100).toFixed(1));
+  return `${value}%`;
+}
+
+function boolLabel(value) {
+  return value ? '是' : '否';
+}
+
+/**
+ * Explains, for this exact report, where the scenario and pre-practice anxiety
+ * settings actually change judgment and where they never do. Purely
+ * explanatory: it prints session_meta and the backend plan verbatim and never
+ * alters any diagnosis field.
+ */
+function ScenarioRulesSection({ data, plan, planError, visualMetrics, visualError, visualItems }) {
+  const sessionMeta = data && data.session_meta ? data.session_meta : null;
+  const rawAnxiety = sessionMeta ? sessionMeta.anxiety_before : null;
+  const anxietyNum = rawAnxiety === null || rawAnxiety === undefined ? NaN : Number(rawAnxiety);
+  const hasAnxiety = Number.isFinite(anxietyNum);
+  const highAnxiety = hasAnxiety && anxietyNum >= 4;
+
+  const params = parseScenarioParams(sessionMeta ? sessionMeta.scenario : null);
+  const presetId = params ? matchPreset(params) : 'custom';
+  const preset = SCENARIO_PRESETS.find((item) => item.id === presetId) || null;
+  const scenarioTitle = params ? (preset ? preset.title : '自定义场合') : '未记录场合参数';
+
+  const audience = params ? Number(params.audience_size) : NaN;
+  const profile = params && Number.isFinite(audience) ? visualProfileFor(audience) : null;
+  const hasMetrics = Boolean(visualMetrics && typeof visualMetrics === 'object');
+  const framing =
+    hasMetrics && FRAMING_NOTE_PLAIN[visualMetrics.framing] ? visualMetrics.framing : '';
+  const visualCount = Array.isArray(visualItems) ? visualItems.length : 0;
+  const limit = params ? Number(params.time_pressure) : 0;
+  const hasLimit = Number.isFinite(limit) && limit > 0;
+
+  const drills = plan && Array.isArray(plan.drills) ? plan.drills : [];
+  const integration = plan && plan.integration_task ? plan.integration_task : null;
+  const planLoaded = Boolean(plan);
+
+  const profileSummary = profile
+    ? `按「${profile.label}」档调整`
+    : params
+      ? '观众为 0，不做调整'
+      : '未记录场合参数';
+  const anxietySummary = hasAnxiety
+    ? `紧张 ${anxietyNum}/5${highAnxiety ? ' · 高紧张' : ' · 常规'}`
+    : '紧张度未填';
+
+  const ruleRows = [
+    {
+      key: 'eye',
+      label: '看向镜头',
+      base: VISUAL_RULE_BASE.eye,
+      ratio: profile ? profile.eye : 1,
+      note: profile && profile.eye !== 1 ? '参考线抬高，更看重眼神' : '参考线不变',
+    },
+    {
+      key: 'headDown',
+      label: '低头看稿',
+      base: VISUAL_RULE_BASE.headDown,
+      ratio: 1,
+      note: '参考线不变',
+    },
+    {
+      key: 'gesture',
+      label: '手势活跃度',
+      base: VISUAL_RULE_BASE.gesture,
+      ratio: profile ? profile.gesture : 1,
+      note: !profile
+        ? '参考线不变'
+        : framing === 'head'
+          ? '本次不评价（画面只拍头部）'
+          : profile.gesture < 1
+            ? '参考线降低，且建议最高只到「低」'
+            : profile.gesture > 1
+              ? '参考线抬高，手势更受重视'
+              : '参考线不变',
+    },
+    {
+      key: 'expression',
+      label: '表情变化',
+      base: VISUAL_RULE_BASE.expression,
+      ratio: profile ? profile.expression : 1,
+      note:
+        profile && profile.expression > 1 ? '参考线抬高，表情更受重视' : '参考线不变',
+    },
+  ];
+
+  let visualEffectText = '';
+  if (!params) {
+    visualEffectText = '本次报告没有记录场合参数，镜头评价按默认参考线进行。';
+  } else if (!profile) {
+    visualEffectText = '观众人数为 0，镜头评价按默认参考线进行，不做加权。';
+  } else if (!hasMetrics) {
+    visualEffectText = visualError
+      ? `本次摄像头未采集到画面（${visualError}），场合的镜头加权没有参与本次报告。`
+      : '本次没有开启摄像头，场合的镜头加权没有参与本次报告。';
+  } else if (framing === 'head') {
+    visualEffectText = '本次取景只拍头部，手势项不参与评价；眼神和表情按本场参考线判定。';
+  } else {
+    visualEffectText =
+      visualCount > 0
+        ? `本次已上传镜头指标，参考线已按本场场合调整；本报告「镜头表现」里共有 ${visualCount} 条建议。`
+        : '本次已上传镜头指标，参考线已按本场场合调整；各项都在参考线以内，没有新增镜头建议。';
+  }
+
+  return (
+    <FoldSection
+      title="本场设定：场合与紧张度怎么影响判定"
+      summary={`${scenarioTitle} · ${anxietySummary}`}
+      className="rp-fold-scenario"
+    >
+      <div className="rp-rules-block">
+        <h3 className="rp-rules-sub">场合：只改变「镜头表现」的参考线</h3>
+        {params ? (
+          <>
+            <p className="rp-rules-lead">
+              本场场合：<strong>{scenarioTitle}</strong>
+              <span className="rp-rules-sum">{scenarioSummary(params)}</span>
+            </p>
+            <div className="rp-rules-params">
+              <span className={`rp-rules-pill${hasLimit ? ' is-on' : ''}`}>
+                限时：{hasLimit ? `${limit} 秒` : '不限时'}
+              </span>
+              <span className={`rp-rules-pill${Number(audience) > 0 ? ' is-on' : ''}`}>
+                观众：{Number.isFinite(audience) ? `${audience} 人` : '—'}
+              </span>
+              <span className={`rp-rules-pill${params.noise_level && params.noise_level !== 'quiet' ? ' is-on' : ''}`}>
+                噪声：{noiseLabel(params.noise_level)}
+              </span>
+              <span className={`rp-rules-pill${params.interruption ? ' is-on' : ''}`}>
+                可能被打断：{boolLabel(params.interruption)}
+              </span>
+              <span className={`rp-rules-pill${params.qa_pressure ? ' is-on' : ''}`}>
+                提问压力：{boolLabel(params.qa_pressure)}
+              </span>
+            </div>
+            <p className="rp-rules-note">
+              五个参数里，目前只有<strong>观众人数</strong>会改变判定：它决定镜头参考线按哪一档调整。
+              限时、噪声、是否被打断、提问压力只随记录保存，不参与任何打分。
+            </p>
+            <p className="rp-rules-lead rp-rules-lead-sm">
+              镜头参考线对照（{profileSummary}）：
+            </p>
+            <div className="rp-rules-table" role="table" aria-label="镜头参考线对照">
+              <div className="rp-rules-row rp-rules-row-head" role="row">
+                <span role="columnheader">镜头指标</span>
+                <span role="columnheader">默认参考线</span>
+                <span role="columnheader">本场参考线</span>
+                <span role="columnheader">说明</span>
+              </div>
+              {ruleRows.map((row) => {
+                const adjusted = row.base * row.ratio;
+                const changed = Math.abs(adjusted - row.base) > 1e-6;
+                return (
+                  <div className="rp-rules-row" role="row" key={row.key}>
+                    <span role="cell">{row.label}</span>
+                    <span role="cell">{pctLabel(row.base)}</span>
+                    <span role="cell" className={changed ? 'is-changed' : ''}>
+                      {pctLabel(adjusted)}
+                    </span>
+                    <span role="cell" className="rp-rules-cell-note">{row.note}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="rp-rules-effect">{visualEffectText}</p>
+          </>
+        ) : (
+          <p className="rp-rules-effect">
+            这份报告没有记录场合参数（例如较早的演示数据），镜头评价按默认参考线进行。
+          </p>
+        )}
+        <p className="rp-rules-note">
+          不受场合影响的部分：语音（发音、流利度、韵律）、内容、与标准样例对比的评分和建议总台阶。
+          换一个场合重录同一段话，这几项按同一套标准判定，只有「镜头表现」的门槛会变。
+        </p>
+      </div>
+
+      <div className="rp-rules-block">
+        <h3 className="rp-rules-sub">紧张度：只改变下一步训练安排</h3>
+        <p className="rp-rules-lead">
+          练习前紧张自评：
+          <strong>{hasAnxiety ? `${anxietyNum} / 5` : '未填写'}</strong>
+          {hasAnxiety ? (
+            <span className={`rp-rules-tag ${highAnxiety ? 'is-high' : 'is-calm'}`}>
+              {highAnxiety ? '高紧张（≥4）' : '常规（<4）'}
+            </span>
+          ) : null}
+        </p>
+        <ul className="rp-rules-list">
+          <li>
+            <strong>自评 4—5 分（高紧张）：</strong>
+            今日培养方案只安排 L1/L2 微练习，并移除完整演讲的整合任务。
+          </li>
+          <li>
+            <strong>自评 1—3 分或未填（常规）：</strong>
+            今日培养方案安排 2 个微练习，并附 1 个可选的整合任务。
+          </li>
+        </ul>
+        <p className="rp-rules-effect">
+          {planLoaded
+            ? `本次已生成 ${drills.length} 个微练习${integration ? '，另有 1 个可选整合任务' : '，没有整合任务'}${
+                highAnxiety && !integration ? '，与高紧张规则一致' : ''
+              }。${plan.reason ? `后端说明：${plan.reason}` : ''}`
+            : planError
+              ? `本次培养方案读取失败（${planError}），暂时无法核对实际安排。`
+              : '本次培养方案还在生成中，稍后可在上方「下一步培养方案」核对实际安排。'}
+        </p>
+        <p className="rp-rules-note">
+          不受紧张度影响的部分：本报告的诊断条数、严重程度、OIS 建议、镜头评价和建议总台阶。
+          同一段录音，练习前自评填 1 或填 5，这份报告的内容完全相同；它只改变练完之后给你排什么练习。
+        </p>
+      </div>
+    </FoldSection>
+  );
+}
+
+function noiseLabel(level) {
+  if (level === 'quiet') return '安静';
+  if (level === 'moderate') return '有点嘈杂';
+  if (level === 'noisy') return '很嘈杂';
+  return level || '—';
+}
+
 export default function ReportPage({
   data,
   onBack,
@@ -745,6 +1035,17 @@ export default function ReportPage({
 
       {!isDemo ? (
         <PlanSection plan={plan} planError={planError} onGoTraining={onGoTraining} />
+      ) : null}
+
+      {!isDemo ? (
+        <ScenarioRulesSection
+          data={data}
+          plan={plan}
+          planError={planError}
+          visualMetrics={visualMetrics}
+          visualError={visualError}
+          visualItems={visualItems}
+        />
       ) : null}
 
       {skillStates.length > 0 ? (

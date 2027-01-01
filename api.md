@@ -451,3 +451,75 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 > 客户端本地（IndexedDB，按 `user_id` 分区）保存该账号的诊断报告、录音 WAV、镜头抓拍与培养方案；退出登录不会删除本机数据，重新登录同一手机号即可看到。
 
 > 离线兜底（客户端行为，不新增接口）：当 `/auth/send-code` 返回 404/405/5xx 或网络不可达时，客户端改用本机演示验证码在本机创建账号（`user_id` 形如 `u-local-xxxxxxxx`，令牌形如 `local.<user_id>`），该账号的录音、抓拍与报告只保存在本机 IndexedDB；后端可用时仍优先走服务端接口。
+
+---
+
+## 8. 影子跟读（HTTP 层扩展，不改变契约第 4 节数据结构）
+
+> 目的：对导入视频的原声逐句跟读并给分。**原始音频/视频不上传**：客户端在本机解码、切句并提取声学特征（音高轮廓、能量轮廓、停顿、清晰度代理量），只上传数值；后端用确定性规则计算五维得分、与原声的差距句、契约合法的 OIS 卡片和整段「总结经验」。
+> `schemas.py` 未改动；`DiagnosisItem` 仍使用第 4 节字段与枚举，`dimension` 只取 `prosody/pronunciation/fluency/content`，所有 OIS 文本经 `oise_generator` 同一禁止词表与 5.3 回退模板生成。
+> 五个评分维度（HTTP 层专用）：`intonation`（语调→prosody/B2）、`pronunciation`（发音清晰→pronunciation/B1）、`rhythm`（节奏→prosody/B3）、`fluency`（流利→fluency/B5）、`completeness`（完整度→content/C5）。
+
+### 8.1 POST /shadow/score
+
+**请求字段**（JSON，`extra="forbid"`）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `session_id` | str | 是 | 同其他接口，形如 `sess-0001` |
+| `sentence_index` | int | 是 | 句子序号，≥0 |
+| `sentence_text` | str | 否 | 该句文本（文稿模式使用），≤500 字 |
+| `mode` | `"audio" \| "text"` | 否 | 默认 `audio`；`audio` 必须带 `reference` |
+| `rubric.weights.intonation/pronunciation/rhythm/fluency/completeness` | float | 否 | 权重 0—5，默认 1；`0` 表示该维不计分；至少一维 > 0 |
+| `rubric.pass_score` | float | 否 | 过关线 0.30—0.95，默认 0.70 |
+| `reference` | ShadowFeatures \| null | audio 必填 | 原声句子特征；text 模式忽略 |
+| `user` | ShadowFeatures | 是 | 用户该句朗读特征 |
+
+`ShadowFeatures` 数值字段：`duration_sec`（0—120）、`speech_sec`（0—120）、`active_sec`（0—120）、`voiced_ratio`（0—1）、`f0_median_hz`（0—500）、`pitch_range_st`（0—40）、`pitch_contour`（8—48 个半音值，±30）、`end_slope_st`（±24）、`energy_contour`（8—48 个归一值，±10）、`energy_dynamics_db`（0—80）、`hf_ratio`（0—1）、`centroid_hz`（0—8000）、`harmonicity`（0—1）、`pause_ratio`（0—1）、`max_pause_sec`（0—60）、`pause_count`（0—80）、`syllable_rate`（0—15）、`word_count`（0—400，默认 0；文稿模式必填实际词数）。
+
+**响应字段**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `sentence_index` | int | 原样返回 |
+| `mode` | `"audio" \| "text"` | 实际计分模式 |
+| `total` | float | 0—1，按 `rubric` 加权平均（仅 `used=true` 的维度）；所有加权维度都不可测时对可测维度等权回退 |
+| `passed` | bool | `total >= pass_score` |
+| `pass_score` | float | 本次使用的过关线 |
+| `dimensions[]` | `{key, label, score, weight, used, detail}` | 恒按 `intonation → pronunciation → rhythm → fluency → completeness` 顺序返回 5 项；`used=false` 时 `score` 为占位值（不参与总分），`detail` 说明原因（如权重为 0 或文稿模式无原声） |
+| `gaps[]` | str[] | 与原声（或文稿目标）的差距句，中文；无差距时为空数组 |
+| `items[]` | DiagnosisItem[] | 0—2 条：分数低于 0.72 的最弱维度生成 OIS（`<0.5` 为 `high`，否则 `medium`）；无弱项且有可用维度时给 1 条 `low` 夸奖项；`evidence_ref` 形如 `shadow-ref-0001` |
+| `summary_line` | str | 一句话总结（含最强项与最需补的维度） |
+
+**说明**：`mode=text` 时语调维度恒为 `used=false`（无原声可对比），发音清晰/节奏/完整度改用文稿目标（清晰度目标、135 WPM/4.2 音节每秒、词数估算时长），差距文案改为「和目标的差距」，不出现「原声」措辞。
+
+**错误码**：`INVALID_REQUEST`（400：session_id 非法、audio 模式缺 `reference`） / `SCHEMA_VALIDATION_ERROR`（422：字段越界、权重全 0、特征非有限值等）
+
+### 8.2 POST /shadow/summary
+
+**请求字段**（JSON，`extra="forbid"`）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `session_id` | str | 是 | 形如 `sess-0001` |
+| `results[]` | 对象数组 | 是 | 1—300 条已评分句子 |
+| `results[].sentence_index` | int | 是 | ≥0 |
+| `results[].total` | float | 是 | 0—1 |
+| `results[].passed` | bool | 是 | 是否过线 |
+| `results[].mode` | `"audio" \| "text"` | 否 | 默认 `audio` |
+| `results[].dimensions` | `{维度key: 0—1}` | 否 | 只允许五个维度 key（传 `used=true` 的维度） |
+
+**响应字段**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `sentences_practiced` | int | 练过的句数 |
+| `sentences_passed` | int | 过线句数 |
+| `average_total` | float | 平均总分 0—1 |
+| `dimensions[]` | `{key, label, score, weight, used, detail}` | 各维度平均分（无数据的维度 `used=false`） |
+| `strongest` / `weakest` | str \| null | 平均分最高 / 最低的维度 key |
+| `summary` | str | 中文经验总结（含「本次包含文稿模式，未对比原声语调。」条件句） |
+| `next_steps[]` | str[] | 2—3 条可执行的下一步练习建议 |
+| `items[]` | DiagnosisItem[] | 1 条针对最弱维度的汇总 OIS（无可用维度时为空数组） |
+
+**错误码**：`INVALID_REQUEST`（400：session_id 非法） / `SCHEMA_VALIDATION_ERROR`（422：空 results、维度 key 未知、分数越界等）

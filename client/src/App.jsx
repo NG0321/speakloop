@@ -34,6 +34,7 @@ import ReportsTab from './reports/ReportsTab.jsx';
 import MePage from './me/MePage.jsx';
 import VideoLibraryPage from './library/VideoLibraryPage.jsx';
 import LocalDataPage from './storage/LocalDataPage.jsx';
+import ShadowPage from './shadow/ShadowPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
@@ -416,6 +417,15 @@ export default function App() {
       setLibrarySkill(skill || null);
       if (routeRef.current && routeRef.current.name === 'library') return;
       navigate({ name: 'library' });
+    },
+    [navigate],
+  );
+
+  // Open the shadowing (影子跟读) page for one saved library video.
+  const openShadow = useCallback(
+    (videoId) => {
+      if (!videoId) return;
+      navigate({ name: 'shadow', videoId });
     },
     [navigate],
   );
@@ -1232,6 +1242,16 @@ export default function App() {
             initialSkill={librarySkill}
             onGoTraining={() => goTab('training')}
             onOpenStorage={openStorage}
+            onOpenShadow={openShadow}
+          />
+        ) : null}
+
+        {route.name === 'shadow' ? (
+          <ShadowPage
+            key={route.videoId || 'shadow'}
+            videoId={route.videoId}
+            onBack={back}
+            onOpenLibrary={() => goTab('library')}
           />
         ) : null}
 

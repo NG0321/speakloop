@@ -52,7 +52,7 @@ function formatDate(timestamp) {
 
 const EMPTY_FORM = { title: '', skill: SKILL_CODES[0], url: '', note: '', local: null };
 
-export default function VideoLibraryPage({ initialSkill = null, onGoTraining, onOpenStorage }) {
+export default function VideoLibraryPage({ initialSkill = null, onGoTraining, onOpenStorage, onOpenShadow }) {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -498,6 +498,15 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
                     {playing && playing.id === video.id ? '■ 停止播放' : '▶ 播放学习'}
                   </button>
                 )}
+                {onOpenShadow ? (
+                  <button
+                    type="button"
+                    className="lib-play"
+                    onClick={() => onOpenShadow(video.id)}
+                  >
+                    影子跟读
+                  </button>
+                ) : null}
                 <button type="button" className="lib-del" onClick={() => handleRemove(video.id)}>删除</button>
               </div>
               {video.kind === 'link' && link && link.canEmbed && embed && embed.id === video.id ? (
