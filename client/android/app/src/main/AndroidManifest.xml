@@ -39,4 +39,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Capacitor's WebChromeClient requests MODIFY_AUDIO_SETTINGS alongside
+         RECORD_AUDIO for getUserMedia(); without this manifest entry the whole
+         permission request is auto-denied and recording fails. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>
