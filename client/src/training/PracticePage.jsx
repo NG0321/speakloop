@@ -8,7 +8,9 @@ import {
 import { describeTrainingError, submitDrill } from '../api/training.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from '../audio/wavRecorder.js';
 import { levelText, skillPlainName } from '../labels.js';
-import { reportTone } from '../report/reportCategories.js';
+import { readSettings } from '../settings.js';
+import MiniClip from '../visual/MiniClip.jsx';
+import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import { scriptForDrill } from './drillScripts.js';
 import './practice.css';
 
@@ -59,11 +61,16 @@ function FrameCompare({ frames }) {
         const at = Number(frame && frame.atSec);
         const label = Number.isFinite(at) ? Math.round(at) : index;
         const segment = frame && frame.segment;
+        const clipFrames = Array.isArray(frame && frame.frames) ? frame.frames : [];
         return (
           <figure className="pc-frame" key={`${label}-${index}`}>
-            <img src={frame.dataUrl} alt={`第 ${label} 秒的镜头抓拍`} />
+            <MiniClip
+              frames={clipFrames}
+              fallback={frame && frame.dataUrl ? frame.dataUrl : ''}
+              alt={`第 ${label} 秒的镜头小视频`}
+            />
             <figcaption>
-              <span>第 {label} 秒</span>
+              <span>第 {label} 秒{clipFrames.length > 1 ? ` · ${clipFrames.length} 帧小视频` : ''}</span>
               <span className="pc-frame-num">#{index + 1}</span>
             </figcaption>
             {segment ? (
@@ -98,12 +105,18 @@ function FrameCompare({ frames }) {
   );
 }
 
+const SEVERITY_LABEL = Object.freeze({
+  high: '高 · 优先改（红）',
+  medium: '中 · 值得改（橙）',
+  low: '低 · 有空再改（绿）',
+});
+
 function OisBlock({ item, praise = false }) {
-  const tone = reportTone(item.scaffold_level_required);
+  const sev = ['high', 'medium', 'low'].includes(item.severity) ? item.severity : 'low';
   return (
-    <article className={`pc-ois ${praise ? 'is-praise' : `is-improve ${tone.cls}`}`}>
+    <article className={`pc-ois ${praise ? 'is-praise' : `is-improve sev-${sev}`}`}>
       <div className="pc-ois-head">
-        <span className="pc-ois-tone">{praise ? '👍 做得好' : tone.short}</span>
+        <span className="pc-ois-tone">{praise ? '👍 做得好' : SEVERITY_LABEL[sev]}</span>
         <span className="pc-ois-time">{formatTimeRange(item.time_range)}</span>
       </div>
       <div className="pc-ois-row">
@@ -123,7 +136,7 @@ function OisBlock({ item, praise = false }) {
 }
 
 function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
-  const { diagnosis, submission, frames } = analysis;
+  const { diagnosis, submission, frames, visualMetrics } = analysis;
   const items = Array.isArray(diagnosis && diagnosis.items) ? diagnosis.items : [];
   const praiseItems = items.filter((item) => item.severity === 'low');
   const improveItems = items.filter((item) => item.severity !== 'low');
@@ -133,6 +146,9 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
     : [];
   const fullText = diagnosis && diagnosis.transcript
     ? diagnosis.transcript.full_text
+    : '';
+  const framing = visualMetrics && FRAMING_LABEL[visualMetrics.framing]
+    ? visualMetrics.framing
     : '';
 
   return (
@@ -154,8 +170,8 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
             <strong>{formatScore(submission && submission.score)}</strong>
           </div>
           <div className="pc-summary-item">
-            <span>镜头抓拍</span>
-            <strong>{frames.length} 次</strong>
+            <span>镜头小视频</span>
+            <strong>{frames.length} 段</strong>
           </div>
           <div className="pc-summary-item">
             <span>系统诊断条目</span>
@@ -179,7 +195,9 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
 
         <section className="pc-block pc-block-improve">
           <h3>🚀 可以提升的点</h3>
-          <p className="pc-block-lead">按颜色区分需要照顾的程度，蓝色最轻、红色优先处理：</p>
+          <p className="pc-block-lead">
+            按严重程度配色：<b className="pc-sev-red">红色 = 高（优先改）</b>，<b className="pc-sev-orange">橙色 = 中（值得改）</b>，<b className="pc-sev-green">绿色 = 低（小问题，有空再改）</b>。
+          </p>
           {reasons.length > 0 ? (
             <div className="pc-reason-list">
               {reasons.map((text, index) => (
@@ -196,10 +214,18 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
 
         {frames.length > 0 ? (
           <section className="pc-block pc-block-frames">
-            <h3>📸 {frames.length} 次抓拍分段对比</h3>
+            <h3>📸 {frames.length} 段抓拍小视频（分段对比）</h3>
             <p className="pc-block-lead">
-              画面与分段数值只保存在这台手机上，不会上传；绿色表示达到参考线，橙色表示这段可以再照顾一下。
+              每段约 1 秒、连续 6 帧循环播放，分段数值取多帧中位数，避免刚好眨眼时判错；绿色表示达到参考线，橙色表示这段可以再照顾一下。画面与数值只保存在这台手机上，不会上传。
             </p>
+            {framing ? (
+              <p className="pc-frame-framing">
+                摄像头取景：{FRAMING_LABEL[framing]}
+                {framing === 'head'
+                  ? ' · 只评眼神、低头和表情，不评手势'
+                  : ' · 手势计入评价'}
+              </p>
+            ) : null}
             <FrameCompare frames={frames} />
           </section>
         ) : null}
@@ -363,7 +389,8 @@ export default function PracticePage({
       recorderRef.current = recorder;
       const vs = visualRef.current;
       if (vs && vs.enabled && vs.start) {
-        await vs.start({ durationHintSec: limitSec });
+        const framing = readSettings().cameraFraming === 'head' ? 'head' : 'half';
+        await vs.start({ durationHintSec: limitSec, framing });
       }
       clearTimer();
       timerRef.current = window.setInterval(() => {
@@ -487,7 +514,7 @@ export default function PracticePage({
           <strong>{elapsedSec.toFixed(1)} 秒</strong>
           <span>/ 最多 {limitSec} 秒</span>
           {phase === 'recording' && visual && visual.enabled ? (
-            <span className="pc-cam-tag">● 摄像头采样中（最多 6 次抓拍）</span>
+            <span className="pc-cam-tag">● 摄像头采样中（最多 6 段小视频）</span>
           ) : null}
         </div>
         <div className="pc-buttons">

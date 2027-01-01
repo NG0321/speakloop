@@ -844,3 +844,120 @@ code {
 .me-switch:checked::after {
   transform: translateX(19px);
 }
+
+/* ---- Mini clip (short local camera clip shown as a looping "video") ---- */
+.mini-clip {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: #0f172a;
+  cursor: pointer;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.mini-clip img {
+  display: block;
+  width: 100%;
+  height: 104px;
+  object-fit: cover;
+  background: #0f172a;
+}
+
+.mini-clip-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.mini-clip-bar i {
+  display: block;
+  height: 100%;
+  background: #38bdf8;
+  transition: width 0.16s linear;
+}
+
+.mini-clip-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+/* ---- Consent sheet: camera framing question ---- */
+.sheet-framing {
+  margin: 4px 0 12px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #f3f7ff;
+  border: 1px solid #d6e4fb;
+}
+
+.sheet-framing-title {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.framing-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.framing-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1.5px solid #d5deea;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.framing-option strong {
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.framing-option span {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #64748b;
+}
+
+.framing-option.is-active {
+  border-color: var(--brand);
+  background: #eaf2ff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.framing-option.is-active strong {
+  color: #1d4ed8;
+}
+
+.framing-option.is-active span {
+  color: #334155;
+}
+
+.sheet-framing-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #475569;
+}

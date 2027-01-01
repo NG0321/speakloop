@@ -44,6 +44,8 @@ export default function RecordPage({
   onScenarioPreset,
   onOpenSettings,
   visual,
+  cameraFraming = 'half',
+  onFramingChange,
   limitSec,
   recommendedLimitSec,
   onLimitChange,
@@ -189,7 +191,7 @@ export default function RecordPage({
               {visual && visual.enabled ? (
                 <p className="rec-cam-hint" role="status">
                   {visual.status === 'running'
-                    ? '摄像头辅助：正在本机采样，结束时会留下几张朗读抓拍（画面不上传）'
+                    ? `摄像头辅助：正在本机采样（${cameraFraming === 'head' ? '只拍头，不评手势' : '半身 / 全身，评手势'}），结束时会留下最多 6 段约 1 秒的小视频（画面不上传）`
                     : visual.status === 'degraded'
                       ? `摄像头辅助未采集：${visual.message || '已降级，不影响录音'}`
                       : `摄像头辅助：${visual.statusLabel}`}
@@ -504,7 +506,7 @@ export default function RecordPage({
                   </strong>
                   <span>
                     {visual.enabled
-                      ? '录音时自动抓拍并分析眼神、手势和表情'
+                      ? `录音时自动抓拍并分析眼神、${cameraFraming === 'head' ? '表情（当前只拍头，不评手势）' : '手势和表情'}`
                       : '只录音，报告里不会出现镜头表现'}
                   </span>
                 </div>
@@ -554,7 +556,40 @@ export default function RecordPage({
           }}
         >
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-            <h3 id="consent-title">要用全屏提词吗？</h3>
+            <h3 id="consent-title">准备开始了，先确认两件事</h3>
+            {visual && visual.enabled ? (
+              <div className="sheet-framing">
+                <p className="sheet-framing-title">① 摄像头这次拍到哪里？（决定要不要评手势）</p>
+                <div className="framing-options" role="radiogroup" aria-label="摄像头取景范围">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={cameraFraming !== 'head'}
+                    className={`framing-option${cameraFraming !== 'head' ? ' is-active' : ''}`}
+                    onClick={() => onFramingChange && onFramingChange('half')}
+                  >
+                    <strong>半身 / 全身</strong>
+                    <span>能拍到上半身和手：会评价眼神、手势、表情</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={cameraFraming === 'head'}
+                    className={`framing-option${cameraFraming === 'head' ? ' is-active' : ''}`}
+                    onClick={() => onFramingChange && onFramingChange('head')}
+                  >
+                    <strong>只拍头部</strong>
+                    <span>只拍到大头：只看眼神、低头和表情，不评价手势</span>
+                  </button>
+                </div>
+                <p className="sheet-framing-note">
+                  系统还会自动识别画面里实际拍到了什么：如果只拍到头部，就不会给手势打分。场景也会影响侧重——竞赛演讲更看重眼神对视，做报告更看重肢体语言。
+                </p>
+              </div>
+            ) : null}
+            <p className="sheet-framing-title">
+              {visual && visual.enabled ? '② 要用全屏提词吗？' : '要用全屏提词吗？'}
+            </p>
             <p>
               现在只是进入准备状态，不会马上开始录音：下一步还要再点一次「开始录音」才会计时和抓拍。全屏提词时参考稿字号更大、更好读，屏幕底部有「暂停 / 提交」按钮。
             </p>

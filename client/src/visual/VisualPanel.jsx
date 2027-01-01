@@ -44,7 +44,7 @@ export default function VisualPanel({
       <span className={`vp-status vp-status-${status}`}>{statusLabel}</span>
 
       {enabled && status === 'running' ? (
-        <p className="vp-privacy">画面只在本机处理、不上传；只把百分比数值发给后端，抓拍仅保存在本机报告里。</p>
+        <p className="vp-privacy">画面只在本机处理、不上传；只把百分比数值和取景范围发给后端，小视频仅保存在本机报告里。</p>
       ) : null}
 
       {message ? <p className="vp-message" role="status">{message}</p> : null}

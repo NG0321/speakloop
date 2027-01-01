@@ -4,12 +4,16 @@
  * Only client-side preferences live here (never contract fields). Current keys:
  *  - cameraEnabled: camera runs alongside the microphone by default on every
  *    test; the user can switch it off in 「我的 → 软件设置」.
+ *  - cameraFraming: what the user wants the camera to show during a speech
+ *    test: 'half' (half/full body, gestures judged) or 'head' (head only,
+ *    gestures not judged). Asked in the sheet after tapping 开始演讲测试.
  */
 
 const SETTINGS_KEY = 'speakloop.settings.v1';
 
 const DEFAULT_SETTINGS = Object.freeze({
   cameraEnabled: true,
+  cameraFraming: 'half',
 });
 
 export function readSettings() {

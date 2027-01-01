@@ -7,6 +7,7 @@ import {
 } from './api/diagnose.js';
 import { restartLocalBackend } from './api/config.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
+import { readSettings, saveSettings } from './settings.js';
 import { recommendLimitSec } from './record/duration.js';
 import { SCENARIO_PRESETS } from './record/scenarios.js';
 import ReportPage from './report/ReportPage.jsx';
@@ -157,6 +158,13 @@ export default function App() {
     if (!limitPickedByUser) setRecordLimitSec(recommendedLimitSec);
   }, [recommendedLimitSec, limitPickedByUser]);
   const [scenarioParams, setScenarioParams] = useState({ ...DEFAULT_SCENARIO_PARAMS });
+  // Camera framing asked in the consent sheet after tapping 「开始演讲测试」:
+  // 'half' (half/full body, gestures judged) or 'head' (head only, no gesture).
+  const [cameraFraming, setCameraFraming] = useState(() =>
+    readSettings().cameraFraming === 'head' ? 'head' : 'half',
+  );
+  const cameraFramingRef = useRef(cameraFraming);
+  cameraFramingRef.current = cameraFraming;
   const [message, setMessage] = useState('');
   const [pendingBlob, setPendingBlob] = useState(null);
 
@@ -203,6 +211,9 @@ export default function App() {
   // Which layout the user picked in the consent sheet ('fullscreen' | 'direct').
   // Recording only starts after the explicit 「开始录音」 tap, never on consent.
   const startModeRef = useRef('direct');
+  // Framing captured when leaving the consent sheet, forwarded to the camera
+  // sampler when the actual recording starts.
+  const startFramingRef = useRef('half');
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
   const abortRef = useRef(null);
@@ -495,7 +506,10 @@ export default function App() {
       // microphone or the upload. The chosen duration limit tells the sampler
       // how to space the local stills across the recording.
       if (visualEnabled) {
-        await startVisual({ durationHintSec: recordLimitSec });
+        await startVisual({
+          durationHintSec: recordLimitSec,
+          framing: startFramingRef.current,
+        });
       }
 
       const recorder = new WavRecorder();
@@ -561,6 +575,7 @@ export default function App() {
         return;
       }
       startModeRef.current = fullscreen ? 'fullscreen' : 'direct';
+      startFramingRef.current = cameraFramingRef.current === 'head' ? 'head' : 'half';
       clearTimer();
       setPendingBlob(null);
       setElapsedSec(0);
@@ -581,6 +596,14 @@ export default function App() {
   const handleStartNow = useCallback(() => {
     void beginRecording({ fullscreen: startModeRef.current === 'fullscreen' });
   }, [beginRecording]);
+
+  // Framing choice from the consent sheet: saved on device for next time.
+  const handleFramingChange = useCallback((next) => {
+    const value = next === 'head' ? 'head' : 'half';
+    cameraFramingRef.current = value;
+    setCameraFraming(value);
+    saveSettings({ cameraFraming: value });
+  }, []);
 
   const handleCancelReady = useCallback(() => {
     setPhase('idle');
@@ -914,6 +937,8 @@ export default function App() {
             onScenarioPreset={applyScenarioPreset}
             onOpenSettings={() => goTab('me')}
             visual={visual}
+            cameraFraming={cameraFraming}
+            onFramingChange={handleFramingChange}
             limitSec={recordLimitSec}
             recommendedLimitSec={recommendedLimitSec}
             onLimitChange={handleLimitChange}

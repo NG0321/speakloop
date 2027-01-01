@@ -13,23 +13,28 @@ import {
   accumulateVisualSample,
   computeFrameStats,
   createVisualAccumulator,
+  extractSampleValues,
   finalizeVisualMetrics,
+  median,
 } from './visualMetrics.js';
 
 const SAMPLE_INTERVAL_MS = 200;
 const FRAME_WIDTH = 64;
 const FRAME_HEIGHT = 48;
-// Six local stills captured across the recording for the report's
-// "朗读瞬间" strip, each paired with the local aggregate numbers of that
-// segment so multiple moments can be compared. They stay as JPEG data URLs
-// on the device and are never uploaded; only the six whole-session aggregate
-// numbers are sent to the backend.
+// Each capture is a short local "mini clip": six consecutive frames across
+// about one second. Blink frames are outliers inside the clip, so the
+// per-clip numbers use the median of the frames instead of a single still.
+// Stills stay as JPEG data URLs on the device and are never uploaded; only the
+// six whole-session aggregate numbers (plus the framing label) are sent.
 const SNAPSHOT_WIDTH = 192;
 const SNAPSHOT_HEIGHT = 144;
 const SNAPSHOT_JPEG_QUALITY = 0.72;
 export const MAX_SNAPSHOTS = 6;
+export const CLIP_FRAMES = 6;
+export const CLIP_FRAME_INTERVAL_MS = SAMPLE_INTERVAL_MS;
+const CLIP_DURATION_MS = CLIP_FRAMES * CLIP_FRAME_INTERVAL_MS;
 const DEFAULT_SNAPSHOT_INTERVAL_MS = 2500;
-const MIN_SNAPSHOT_INTERVAL_MS = 1000;
+const MIN_SNAPSHOT_INTERVAL_MS = CLIP_DURATION_MS + 100;
 const MAX_SNAPSHOT_INTERVAL_MS = 10000;
 
 export class VisualAnalysisError extends Error {
@@ -116,12 +121,19 @@ export class LocalVisualAnalyzer {
     this.snapshots = [];
     this.lastSnapshotAt = 0;
     this.lastSnapshotAcc = null;
+    this.clip = null;
+    this.framingRequest = 'half';
+    this.lastSampleValues = null;
     this.snapshotIntervalMs = DEFAULT_SNAPSHOT_INTERVAL_MS;
     this.snapshotCanvas = null;
     this.snapshotContext = null;
   }
 
   configureSnapshots(options = {}) {
+    // What the user asked the camera to frame: 'head' (no gesture judgment)
+    // or 'half' (half/full body, gestures visible). Auto-detection can still
+    // downgrade a 'half' request to head when only the face is in frame.
+    this.framingRequest = options && options.framing === 'head' ? 'head' : 'half';
     const hint = Number(options && options.durationHintSec);
     if (Number.isFinite(hint) && hint > 0) {
       const spaced = Math.round((hint * 1000) / MAX_SNAPSHOTS);
@@ -149,6 +161,8 @@ export class LocalVisualAnalyzer {
     this.snapshots = [];
     this.lastSnapshotAt = 0;
     this.lastSnapshotAcc = null;
+    this.clip = null;
+    this.lastSampleValues = null;
     this.landmarkSource = resolveLandmarkSource();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -217,56 +231,129 @@ export class LocalVisualAnalyzer {
     this.snapshots = [];
     this.lastSnapshotAt = 0;
     this.lastSnapshotAcc = null;
+    this.clip = null;
+    this.lastSampleValues = null;
   }
 
-  /** Read-only copy of the local stills captured so far. */
+  /** Read-only copy of the local mini clips captured so far. */
   getSnapshots() {
-    return this.snapshots.map((item) => ({ ...item }));
+    return this.snapshots.map((item) => ({
+      ...item,
+      frames: Array.isArray(item.frames) ? item.frames.slice() : [],
+    }));
   }
 
+  /** Start a new ~1s clip or add one frame to the open clip. */
   maybeSnapshot() {
     if (!this.video || this.video.readyState < 2) return;
-    if (this.snapshots.length >= MAX_SNAPSHOTS) return;
     const now = Date.now();
-    if (this.snapshots.length > 0 && now - this.lastSnapshotAt < this.snapshotIntervalMs) {
-      return;
-    }
-    try {
-      if (!this.snapshotContext) {
-        this.snapshotCanvas = document.createElement('canvas');
-        this.snapshotCanvas.width = SNAPSHOT_WIDTH;
-        this.snapshotCanvas.height = SNAPSHOT_HEIGHT;
-        this.snapshotContext = this.snapshotCanvas.getContext('2d');
+    if (!this.clip) {
+      if (this.snapshots.length >= MAX_SNAPSHOTS) return;
+      if (this.snapshots.length > 0 && now - this.lastSnapshotAt < this.snapshotIntervalMs) {
+        return;
       }
-      if (!this.snapshotContext) return;
-      this.snapshotContext.drawImage(this.video, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
-      const dataUrl = this.snapshotCanvas.toDataURL('image/jpeg', SNAPSHOT_JPEG_QUALITY);
-      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image')) {
-        const acc = this.accumulator;
-        const prev = this.lastSnapshotAcc || createVisualAccumulator();
-        const segFrames = Math.max(1, acc.frames_sampled - prev.frames_sampled);
-        const ratio = (key) => {
-          const value = (acc[key] - prev[key]) / segFrames;
-          return Math.round(Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)) * 1000) / 1000;
-        };
-        this.snapshots.push({
-          dataUrl,
-          atSec: Math.round(((now - this.startedAt) / 1000) * 10) / 10,
-          // Local-only segment numbers for comparing the six captured moments.
-          segment: {
-            eye_contact_ratio: ratio('eye'),
-            head_down_ratio: ratio('head'),
-            gesture_activity: ratio('gesture'),
-            expression_variety: ratio('expression'),
-            frames_sampled: segFrames,
-          },
-        });
-        this.lastSnapshotAcc = { ...acc };
-        this.lastSnapshotAt = now;
-      }
-    } catch (error) {
-      // A snapshot failure is non-fatal; sampling and recording continue.
+      this.clip = { startedAt: now, covers: [], samples: [] };
     }
+    if (this.clip.covers.length < CLIP_FRAMES) {
+      try {
+        if (!this.snapshotContext) {
+          this.snapshotCanvas = document.createElement('canvas');
+          this.snapshotCanvas.width = SNAPSHOT_WIDTH;
+          this.snapshotCanvas.height = SNAPSHOT_HEIGHT;
+          this.snapshotContext = this.snapshotCanvas.getContext('2d');
+        }
+        if (!this.snapshotContext) return;
+        this.snapshotContext.drawImage(this.video, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+        const dataUrl = this.snapshotCanvas.toDataURL('image/jpeg', SNAPSHOT_JPEG_QUALITY);
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image')) {
+          this.clip.covers.push({ dataUrl, tMs: now - this.clip.startedAt });
+          if (this.lastSampleValues) {
+            this.clip.samples.push({ ...this.lastSampleValues });
+          }
+        }
+      } catch (error) {
+        // A snapshot failure is non-fatal; sampling and recording continue.
+      }
+    }
+    if (this.clip.covers.length >= CLIP_FRAMES) {
+      this.finalizeClip(now);
+      this.lastSnapshotAt = now;
+    }
+  }
+
+  /** Turn the open clip into a persisted mini-clip snapshot. */
+  finalizeClip(now = Date.now()) {
+    const clip = this.clip;
+    this.clip = null;
+    if (!clip || clip.covers.length === 0) return;
+    const covers = clip.covers;
+    const samples = clip.samples;
+
+    let values = null;
+    if (samples.length > 0) {
+      const med = {
+        eye: median(samples.map((s) => s.eye)),
+        head: median(samples.map((s) => s.head)),
+        gesture: median(samples.map((s) => s.gesture)),
+        expression: median(samples.map((s) => s.expression)),
+      };
+      // Cover = frame closest to the clip median (representative, not a blink).
+      let bestIndex = 0;
+      let bestDistance = Infinity;
+      samples.forEach((sample, index) => {
+        const distance =
+          Math.abs(sample.eye - med.eye) + Math.abs(sample.expression - med.expression);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      });
+      values = {
+        eye: Math.round(Math.max(0, Math.min(1, med.eye)) * 1000) / 1000,
+        head: Math.round(Math.max(0, Math.min(1, med.head)) * 1000) / 1000,
+        gesture: Math.round(Math.max(0, Math.min(1, med.gesture)) * 1000) / 1000,
+        expression: Math.round(Math.max(0, Math.min(1, med.expression)) * 1000) / 1000,
+        coverIndex: Math.min(bestIndex, covers.length - 1),
+      };
+    } else {
+      // No per-frame samples captured: fall back to accumulator delta.
+      const acc = this.accumulator;
+      const prev = this.lastSnapshotAcc || createVisualAccumulator();
+      const segFrames = Math.max(1, acc.frames_sampled - prev.frames_sampled);
+      const ratio = (key) => {
+        const value = (acc[key] - prev[key]) / segFrames;
+        return Math.round(Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)) * 1000) / 1000;
+      };
+      values = {
+        eye: ratio('eye'),
+        head: ratio('head'),
+        gesture: ratio('gesture'),
+        expression: ratio('expression'),
+        coverIndex: Math.floor(covers.length / 2),
+      };
+    }
+
+    // Per-clip framing vote (majority over this clip's samples).
+    const clipFraming = this.framingRequest === 'head' ? 'head' : null;
+    this.lastSnapshotAcc = this.accumulator ? { ...this.accumulator } : this.lastSnapshotAcc;
+
+    const cover = covers[values.coverIndex] || covers[0];
+    this.snapshots.push({
+      // dataUrl kept for older views: the representative frame of the clip.
+      dataUrl: cover.dataUrl,
+      // Mini-clip frames (local only) played back in a loop in the report.
+      frames: covers.map((coverFrame) => coverFrame.dataUrl),
+      clipMs: Math.max(0, now - clip.startedAt),
+      atSec: Math.round(((clip.startedAt - this.startedAt) / 1000) * 10) / 10,
+      framing: clipFraming,
+      segment: {
+        eye_contact_ratio: values.eye,
+        head_down_ratio: values.head,
+        gesture_activity: values.gesture,
+        expression_variety: values.expression,
+        frames_sampled: Math.max(1, samples.length || covers.length),
+      },
+    });
   }
 
   sample() {
@@ -286,6 +373,7 @@ export class LocalVisualAnalyzer {
           this.landmarkSource = null;
         }
       }
+      this.lastSampleValues = extractSampleValues(stats, landmarks);
       accumulateVisualSample(this.accumulator, stats, landmarks);
       this.maybeSnapshot();
     } catch (error) {
@@ -293,12 +381,17 @@ export class LocalVisualAnalyzer {
     }
   }
 
-  /** Stop tracks, release buffers and return the six aggregated numbers. */
+  /** Stop tracks, release buffers and return the aggregated numbers. */
   stop() {
     if (this.timer) {
       window.clearInterval(this.timer);
       this.timer = null;
     }
+    // Keep the tail of an in-flight mini clip (at least two frames).
+    if (this.clip && this.clip.covers.length >= 2) {
+      this.finalizeClip(Date.now());
+    }
+    this.clip = null;
     if (this.stream) {
       this.stream.getTracks().forEach((track) => track.stop());
       this.stream = null;
@@ -314,10 +407,18 @@ export class LocalVisualAnalyzer {
     this.landmarkSource = null;
     this.snapshotCanvas = null;
     this.snapshotContext = null;
+    this.lastSampleValues = null;
     const durationSec = this.startedAt ? (Date.now() - this.startedAt) / 1000 : 0;
     const metrics = finalizeVisualMetrics(this.accumulator, durationSec);
     this.accumulator = null;
     this.startedAt = 0;
+    if (metrics) {
+      // Effective framing: an explicit head-only request always wins (no
+      // gesture judgment); otherwise the locally detected framing is used and
+      // falls back to 'half' when detection was unavailable.
+      metrics.framing =
+        this.framingRequest === 'head' ? 'head' : metrics.framing_detected || 'half';
+    }
     return metrics;
   }
 }

@@ -296,3 +296,62 @@
   font-size: 12.5px;
   line-height: 1.6;
 }
+
+/* ---- Platform link preview + embedded player (Bilibili / YouTube / Douyin) ---- */
+.lib-link-preview {
+  margin: 6px 0 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #eaf7ee;
+  border: 1px solid #bfe3cc;
+  color: #166534;
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.lib-link-preview.is-bad {
+  background: #fff5e6;
+  border-color: #f3d5a5;
+  color: #92400e;
+}
+
+.lib-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 10px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+}
+
+.lib-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.lib-embed-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.lib-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}

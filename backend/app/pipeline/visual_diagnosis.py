@@ -263,6 +263,86 @@ def _metric(metrics: Mapping[str, Any], key: str, default: float) -> float:
     return _safe_ratio(metrics.get(key), default, key)
 
 
+_FRAMING_VALUES = ("head", "half", "full")
+_SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2}
+
+
+@dataclass(frozen=True, slots=True)
+class VisualScenarioProfile:
+    """Scenario-driven visual weighting derived from contract 4.5 params only."""
+
+    label: str
+    note: str
+    eye_multiplier: float = 1.0
+    gesture_multiplier: float = 1.0
+    expression_multiplier: float = 1.0
+    gesture_max_severity: Literal["low", "medium", "high"] | None = None
+
+
+def _resolve_scenario_profile(scenario_params: Any) -> VisualScenarioProfile | None:
+    """Choose visual emphasis from the frozen five ScenarioParams.
+
+    Large-stage contests emphasise eye contact and relax gesture demands;
+    report/briefing scenarios emphasise body language; interview/oral-exam
+    scenarios emphasise eye contact with lighter gesture demands. Params are
+    never modified or extended.
+    """
+    if scenario_params is None:
+        return None
+    audience = getattr(scenario_params, "audience_size", None)
+    if isinstance(audience, Mapping):
+        audience = audience.get("audience_size")
+    if isinstance(audience, bool):
+        return None
+    try:
+        size = int(audience)
+    except (TypeError, ValueError):
+        return None
+    if size >= 100:
+        return VisualScenarioProfile(
+            label="竞赛演讲",
+            note="更重视眼神对视，手势要求相对放轻",
+            eye_multiplier=1.08,
+            gesture_multiplier=0.7,
+            gesture_max_severity="low",
+        )
+    if size >= 10:
+        return VisualScenarioProfile(
+            label="做报告 / 汇报",
+            note="更重视手势等肢体语言",
+            gesture_multiplier=1.25,
+            expression_multiplier=1.1,
+        )
+    if size >= 1:
+        return VisualScenarioProfile(
+            label="面试 / 口语考试",
+            note="更重视眼神交流，手势要求相对放轻",
+            eye_multiplier=1.05,
+            gesture_multiplier=0.85,
+            gesture_max_severity="low",
+        )
+    return None
+
+
+def _resolve_framing(visual_metrics: Mapping[str, Any]) -> str:
+    """Effective camera framing; unknown or missing values fall back to half."""
+    raw = visual_metrics.get("framing")
+    if isinstance(raw, str):
+        value = raw.strip().lower()
+        if value in _FRAMING_VALUES:
+            return value
+    return "half"
+
+
+def _cap_severity(
+    current: Literal["low", "medium", "high"],
+    cap: Literal["low", "medium", "high"] | None,
+) -> Literal["low", "medium", "high"]:
+    if cap is None:
+        return current
+    return current if _SEVERITY_ORDER[current] <= _SEVERITY_ORDER[cap] else cap
+
+
 def diagnose_visual(
     visual_metrics: dict[str, Any],
     duration_sec: float = 0.0,
@@ -270,14 +350,17 @@ def diagnose_visual(
     benchmarks: Mapping[str, Any] | None = None,
     benchmarks_path: str | Path = DEFAULT_BENCHMARKS_PATH,
     solutions_path: str | Path = DEFAULT_SOLUTIONS_PATH,
+    scenario_params: Any = None,
 ) -> list[DiagnosisItem]:
     """Generate visual DiagnosisItems from aggregate metrics.
 
     Preferred call:
-        diagnose_visual(visual_metrics, duration_sec)
+        diagnose_visual(visual_metrics, duration_sec, scenario_params=scenario)
 
     For compatibility with the repository visual data test, a benchmark mapping
-    may be passed as the second positional argument.
+    may be passed as the second positional argument. `visual_metrics.framing`
+    (head / half / full) may be present; when it is "head", the gesture item is
+    skipped because hands are not visible in frame.
     """
     if not isinstance(visual_metrics, Mapping):
         logger.warning("visual_metrics must be a mapping; returning no items.")
@@ -304,6 +387,32 @@ def diagnose_visual(
     time_range = [0.0, duration]
     duration_label = f"0.00—{duration:.2f} 秒"
 
+    framing = _resolve_framing(visual_metrics)
+    profile = _resolve_scenario_profile(scenario_params)
+    prefix_parts: list[str] = []
+    if profile is not None:
+        prefix_parts.append(f"本次场景（{profile.label}）{profile.note}。")
+    if framing == "head":
+        prefix_parts.append("本次画面只拍到头部，因此不评价手势。")
+    prefix = "".join(prefix_parts)
+
+    eye_threshold = min(
+        0.95,
+        thresholds.min_eye_contact_ratio
+        * (profile.eye_multiplier if profile is not None else 1.0),
+    )
+    gesture_threshold = min(
+        0.95,
+        thresholds.min_gesture_activity
+        * (profile.gesture_multiplier if profile is not None else 1.0),
+    )
+    expression_threshold = min(
+        0.9,
+        thresholds.min_expression_variety
+        * (profile.expression_multiplier if profile is not None else 1.0),
+    )
+    gesture_cap = profile.gesture_max_severity if profile is not None else None
+
     eye_contact = _metric(
         visual_metrics,
         "eye_contact_ratio",
@@ -327,16 +436,16 @@ def diagnose_visual(
 
     items: list[DiagnosisItem] = []
 
-    if eye_contact < thresholds.min_eye_contact_ratio:
+    if eye_contact < eye_threshold:
         items.append(
             _build_visual_item(
                 item_number=len(items) + 1,
                 sub_skill="skill-visual-gaze",
                 time_range=time_range,
                 observation=(
-                    f"在 {duration_label}内，看向镜头的时间约占 "
+                    f"{prefix}在 {duration_label}内，看向镜头的时间约占 "
                     f"{_pct(eye_contact)}，低于参考线 "
-                    f"{_pct(thresholds.min_eye_contact_ratio)}。"
+                    f"{_pct(eye_threshold)}。"
                 ),
                 impact="听众看不到你的眼神回应，容易觉得你在低头念稿。",
                 solution=solutions.get(
@@ -344,8 +453,7 @@ def diagnose_visual(
                 ),
                 severity=(
                     "high"
-                    if eye_contact
-                    < thresholds.min_eye_contact_ratio * 0.67
+                    if eye_contact < eye_threshold * 0.67
                     else "medium"
                 ),
             )
@@ -358,7 +466,7 @@ def diagnose_visual(
                 sub_skill="skill-visual-gaze",
                 time_range=time_range,
                 observation=(
-                    f"在 {duration_label}内，低头看稿的时间约占 "
+                    f"{prefix}在 {duration_label}内，低头看稿的时间约占 "
                     f"{_pct(head_down)}，高于参考线 "
                     f"{_pct(thresholds.max_head_down_ratio)}。"
                 ),
@@ -374,40 +482,41 @@ def diagnose_visual(
             )
         )
 
-    if gesture_activity < thresholds.min_gesture_activity:
+    # Head-only framing hides the hands, so gesture activity is not judged.
+    if framing != "head" and gesture_activity < gesture_threshold:
+        gesture_severity: Literal["low", "medium", "high"] = (
+            "high"
+            if gesture_activity < gesture_threshold * 0.5
+            else "medium"
+        )
         items.append(
             _build_visual_item(
                 item_number=len(items) + 1,
                 sub_skill="skill-visual-gesture",
                 time_range=time_range,
                 observation=(
-                    f"在 {duration_label}内，手势活跃度约 "
+                    f"{prefix}在 {duration_label}内，手势活跃度约 "
                     f"{_pct(gesture_activity)}，低于参考线 "
-                    f"{_pct(thresholds.min_gesture_activity)}。"
+                    f"{_pct(gesture_threshold)}。"
                 ),
                 impact="听众只能靠声音区分要点，重点句不容易被记住。",
                 solution=solutions.get(
                     _PROBLEM_BY_SKILL["skill-visual-gesture"]
                 ),
-                severity=(
-                    "high"
-                    if gesture_activity
-                    < thresholds.min_gesture_activity * 0.5
-                    else "medium"
-                ),
+                severity=_cap_severity(gesture_severity, gesture_cap),
             )
         )
 
-    if expression_variety < thresholds.min_expression_variety:
+    if expression_variety < expression_threshold:
         items.append(
             _build_visual_item(
                 item_number=len(items) + 1,
                 sub_skill="skill-visual-expression",
                 time_range=time_range,
                 observation=(
-                    f"在 {duration_label}内，表情变化约 "
+                    f"{prefix}在 {duration_label}内，表情变化约 "
                     f"{_pct(expression_variety)}，低于参考线 "
-                    f"{_pct(thresholds.min_expression_variety)}。"
+                    f"{_pct(expression_threshold)}。"
                 ),
                 impact="听众看不到表情起伏，容易觉得内容平淡。",
                 solution=solutions.get(

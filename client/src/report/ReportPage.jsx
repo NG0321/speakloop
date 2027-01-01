@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeftIcon } from '../components/icons.jsx';
+import MiniClip from '../visual/MiniClip.jsx';
+import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import {
   LEVEL_EXPLAINER,
   LEVEL_PLAIN,
@@ -107,8 +109,14 @@ const VISUAL_METRIC_META = Object.freeze([
   },
 ]);
 
+const FRAMING_NOTE_PLAIN = Object.freeze({
+  head: '本次画面只拍到头：只评眼神、低头和表情，不评手势。',
+  half: '本次画面拍到半身：能看手势，因此手势也计入评价。',
+  full: '本次画面拍到全身：能看手势和身体动作，因此手势也计入评价。',
+});
+
 /**
- * Camera-assisted section: local stills captured while reading, the local
+ * Camera-assisted section: local mini clips captured while reading, the local
  * aggregate numbers that were sent to the backend, and the backend's
  * visual-skill OIS cards. Media never leaves the device.
  */
@@ -117,6 +125,11 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
   const frameList = Array.isArray(frames) ? frames : [];
   const hasFrames = frameList.length > 0;
   const hasItems = items.length > 0;
+  const framing = hasMetrics && FRAMING_NOTE_PLAIN[metrics.framing] ? metrics.framing : '';
+  const framingDetected =
+    hasMetrics && metrics.framing_detected && FRAMING_LABEL[metrics.framing_detected]
+      ? metrics.framing_detected
+      : '';
 
   if (!hasMetrics && !hasFrames && !hasItems && !error) {
     if (isDemo) return null;
@@ -140,21 +153,43 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
         </p>
       ) : null}
 
+      {framing ? (
+        <div className="rp-framing" role="note">
+          <strong>摄像头取景：{FRAMING_LABEL[framing] || '半身'}</strong>
+          <p>{FRAMING_NOTE_PLAIN[framing]}</p>
+          {framingDetected && framingDetected !== framing && framing !== 'head' ? (
+            <p className="rp-framing-sub">
+              自动识别到画面约为「{FRAMING_LABEL[framingDetected]}」，已按更保守的范围评价。
+            </p>
+          ) : null}
+          {framing === 'head' && framingDetected && framingDetected !== 'head' ? (
+            <p className="rp-framing-sub">
+              本次按你选的「只拍头部」评价（自动识别画面约为「{FRAMING_LABEL[framingDetected]}」）。
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {hasFrames ? (
         <>
           <p className="rp-visual-sub">
-            抓拍到的朗读瞬间（最多 6 次，每次都附本机分段数值，方便对比哪一段更稳）
+            抓拍到的朗读瞬间（最多 6 段，每段是一段约 1 秒的小视频，多帧取中间值，避免刚好眨眼时判错）
           </p>
-          <div className="rp-frames rp-frames-grid" role="list" aria-label="朗读时的镜头抓拍与分段对比">
+          <div className="rp-frames rp-frames-grid" role="list" aria-label="朗读时的镜头小视频与分段对比">
             {frameList.map((frame, index) => {
               const at = Number(frame && frame.atSec);
               const label = Number.isFinite(at) ? Math.round(at) : index;
               const segment = frame && frame.segment;
+              const clipFrames = Array.isArray(frame && frame.frames) ? frame.frames : [];
               return (
                 <figure className="rp-frame rp-frame-compare" role="listitem" key={`${label}-${index}`}>
-                  <img src={frame.dataUrl} alt={`朗读第 ${label} 秒的镜头抓拍`} />
+                  <MiniClip
+                    frames={clipFrames}
+                    fallback={frame && frame.dataUrl ? frame.dataUrl : ''}
+                    alt={`朗读第 ${label} 秒的镜头小视频`}
+                  />
                   <figcaption>
-                    <span>第 {label} 秒</span>
+                    <span>第 {label} 秒 · {clipFrames.length > 1 ? `${clipFrames.length} 帧小视频` : '抓拍'}</span>
                     <span className="rp-frame-index">#{index + 1}</span>
                   </figcaption>
                   {segment ? (
@@ -187,7 +222,7 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
             })}
           </div>
           <p className="rp-visual-privacy">
-            抓拍画面与分段数值只保存在这台设备上、只在本页显示，不会上传到服务器。
+            小视频与分段数值只保存在这台设备上、只在本页显示，不会上传到服务器。
           </p>
         </>
       ) : null}
@@ -381,6 +416,7 @@ const DIMENSION_CATEGORY = Object.freeze([
 
 function DimensionLegend({ items }) {
   const counts = {};
+  const severityCounts = { high: 0, medium: 0, low: 0 };
   for (const item of items) {
     const key = isVisualItem(item)
       ? 'visual'
@@ -388,17 +424,36 @@ function DimensionLegend({ items }) {
         ? item.dimension
         : 'other';
     counts[key] = (counts[key] || 0) + 1;
+    if (severityCounts[item.severity] !== undefined) {
+      severityCounts[item.severity] += 1;
+    }
   }
   const active = DIMENSION_CATEGORY.filter((cat) => (counts[cat.key] || 0) > 0);
   if (active.length === 0) return null;
+  const severities = ['high', 'medium', 'low'];
   return (
-    <div className="rp-legend" aria-label="诊断类别图例">
-      {active.map((cat) => (
-        <span className={`rp-legend-chip rp-legend-${cat.key}`} key={cat.key}>
-          <i aria-hidden="true" />
-          {cat.label} {counts[cat.key]} 条
-        </span>
-      ))}
+    <div className="rp-legend-wrap">
+      <p className="rp-legend-title">① 问题类别（看卡片左上角标签颜色）</p>
+      <div className="rp-legend" aria-label="诊断类别图例">
+        {active.map((cat) => (
+          <span className={`rp-legend-chip rp-legend-${cat.key}`} key={cat.key}>
+            <i aria-hidden="true" />
+            {cat.label} {counts[cat.key]} 条
+          </span>
+        ))}
+      </div>
+      <p className="rp-legend-title rp-legend-title-sev">
+        ② 严重程度（看卡片左边色条和右上角徽章颜色）
+      </p>
+      <div className="rp-legend rp-sev-legend" aria-label="严重程度颜色图例">
+        {severities.map((key) => (
+          <span className={`rp-sev-chip rp-sev-${key}`} key={key}>
+            <i aria-hidden="true" />
+            {SEVERITY_PLAIN[key].short} {key === 'high' ? '（红色 · 优先改）' : key === 'medium' ? '（橙色 · 值得改）' : '（绿色 · 有空再改）'}
+            {' '}{severityCounts[key]} 条
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -420,7 +475,7 @@ function OisCard({ item, onReplay }) {
   const severityTitle = severityInfo ? severityInfo.desc : '';
 
   return (
-    <article className={`rp-card rp-card-${dimensionKey}`}>
+    <article className={`rp-card rp-card-${dimensionKey} rp-card-sev-${severityKey(item.severity)}`}>
       <div className="rp-card-head">
         <div className="rp-card-title">
           <span className={`rp-dim rp-dim-${dimensionKey}`}>{dimensionText}</span>
@@ -628,7 +683,7 @@ export default function ReportPage({
 
       {items.length > 0 ? (
         <section className="rp-categories" aria-label="诊断分类与优先级说明">
-          <p className="rp-categories-title">颜色分类：不同颜色代表不同方面的问题</p>
+          <p className="rp-categories-title">颜色怎么看：左边看「问题类别」，右边看「严重程度」</p>
           <DimensionLegend items={items} />
           <p className="rp-severity-note">{SEVERITY_EXPLAINER}</p>
         </section>

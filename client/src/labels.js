@@ -79,7 +79,7 @@ export const SEVERITY_PLAIN = Object.freeze({
 
 /** One-line explainer shown near severity badges. */
 export const SEVERITY_EXPLAINER =
-  '严重程度（优先级）：高 = 优先改，对听众影响最大；中 = 值得改；低 = 小问题，有空再改。';
+  '颜色对应严重程度：红色 = 高（优先改，对听众影响最大）；橙色 = 中（值得改）；绿色 = 低（小问题，有空再改）。卡片左边的色条和右上角徽章用这套颜色；左上角问题类别标签用的是另一套类别颜色，不代表轻重。';
 
 /** "中 · medium" style display text for a severity value. */
 export function severityText(severity) {

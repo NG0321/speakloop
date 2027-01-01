@@ -107,7 +107,7 @@ export default function LocalDataPage({
       <section className="ld-card">
         <h2>📂 本机已保存内容</h2>
         <p className="ld-summary">
-          当前可查看 {visible.length} 份报告 · {audioCount} 段本机录音 · {frameCount} 张镜头抓拍
+          当前可查看 {visible.length} 份报告 · {audioCount} 段本机录音 · {frameCount} 段镜头小视频
         </p>
         {visible.length === 0 ? (
           <p className="ld-empty">还没有保存的报告和录音。完成一次演讲测试后，内容会自动出现在这里。</p>
@@ -128,7 +128,7 @@ export default function LocalDataPage({
                   )}
                   {frames.length > 0 ? (
                     <>
-                      <p className="ld-meta">镜头抓拍 {frames.length} 张（仅保存在本机）：</p>
+                      <p className="ld-meta">镜头小视频 {frames.length} 段（仅保存在本机，下方是每段的代表帧）：</p>
                       <div className="ld-frames">
                         {frames.map((frame, index) => (
                           <img

@@ -429,6 +429,7 @@ _VISUAL_RATIO_KEYS = (
     "expression_variety",
 )
 _VISUAL_COUNT_KEYS = ("frames_sampled", "duration_sec")
+_VISUAL_FRAMING_VALUES = ("head", "half", "full")
 
 
 def _parse_visual_metrics(raw: str | None) -> dict[str, Any] | None:
@@ -445,6 +446,19 @@ def _parse_visual_metrics(raw: str | None) -> dict[str, Any] | None:
         return None
 
     result: dict[str, Any] = {}
+    framing = parsed.get("framing")
+    if isinstance(framing, str):
+        normalized = framing.strip().lower()
+        if normalized in _VISUAL_FRAMING_VALUES:
+            result["framing"] = normalized
+        else:
+            log.warning(
+                "visual_metrics.framing %r is not head/half/full; ignored.",
+                framing,
+            )
+    elif framing is not None:
+        log.warning("visual_metrics.framing is not a string; ignored.")
+
     for key in (*_VISUAL_RATIO_KEYS, *_VISUAL_COUNT_KEYS):
         if key not in parsed:
             continue
@@ -635,7 +649,11 @@ async def _run_diagnosis_pipeline(
     if visual_metrics:
         try:
             visual_items = _coerce_items(
-                diagnose_visual(visual_metrics, duration_sec)
+                diagnose_visual(
+                    visual_metrics,
+                    duration_sec,
+                    scenario_params=scenario,
+                )
             )
             used_ids = {item.id for item in items}
             for item in visual_items:

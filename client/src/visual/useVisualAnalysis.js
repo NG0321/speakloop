@@ -36,9 +36,9 @@ const STATUS_LABEL = Object.freeze({
 });
 
 const RUNNING_MESSAGE =
-  '本地采样中：画面只在本机处理、不上传，只把几个百分比数字发给后端生成建议；抓拍会显示在报告里。';
+  '本地采样中：画面只在本机处理、不上传，只把几个百分比数字和取景范围发给后端生成建议；小视频会显示在报告里。';
 const ARMED_MESSAGE =
-  '摄像头已开启：开始录音时会自动采集，并在报告里生成镜头表现与抓拍。可在「我的 → 软件设置」里关闭。';
+  '摄像头已开启：开始录音时会自动采集，并在报告里生成镜头表现与抓拍小视频。可在「我的 → 软件设置」里关闭。';
 
 export function useVisualAnalysis() {
   const [enabled, setEnabledState] = useState(() => readSettings().cameraEnabled !== false);
@@ -83,7 +83,7 @@ export function useVisualAnalysis() {
     }
     if (enabledRef.current) {
       setStatus('armed');
-      setMessage('本轮采集已结束，抓拍与镜头指标会显示在诊断报告里。');
+      setMessage('本轮采集已结束，抓拍小视频与镜头指标会显示在诊断报告里。');
     } else {
       setStatus('off');
     }

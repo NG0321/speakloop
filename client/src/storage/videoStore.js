@@ -7,6 +7,8 @@
  * unavailable every call degrades to an empty list / false.
  */
 
+import { parseVideoLink } from '../library/videoLinks.js';
+
 const DB_NAME = 'speakloop-library-db';
 const DB_VERSION = 1;
 const STORE = 'videos';
@@ -39,9 +41,8 @@ function openDb() {
 }
 
 function normalizeUrl(value) {
-  const url = String(value || '').trim();
-  if (!/^https?:\/\//i.test(url)) return '';
-  return url;
+  const info = parseVideoLink(value);
+  return info ? info.url : '';
 }
 
 export function isValidVideoUrl(value) {
@@ -108,15 +109,19 @@ export async function addVideo({ skill, title, note = '', file = null, url = '' 
       createdAt: Date.now(),
     };
   } else {
-    const cleanUrl = normalizeUrl(url);
-    if (!cleanUrl) throw new Error('INVALID_URL');
+    const link = parseVideoLink(url);
+    if (!link) throw new Error('INVALID_URL');
     record = {
       id: `vid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       skill,
-      title: cleanTitle || cleanUrl,
+      title: cleanTitle || link.titleHint || link.url,
       note: String(note || '').trim(),
       kind: 'link',
-      url: cleanUrl,
+      url: link.url,
+      // Only the link and its platform/video id are stored; no video file.
+      platform: link.platform,
+      videoId: link.videoId,
+      embedUrl: link.embedUrl,
       blob: null,
       fileName: '',
       mime: '',

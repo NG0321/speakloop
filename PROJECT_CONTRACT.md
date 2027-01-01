@@ -287,3 +287,4 @@ POST /diagnose 采用 multipart/form-data 上传音频，服务端负责转写�
 | v1.2 | 按第 4 节统一重构：DiagnosisResult 五字段、DiagnosisItem 十字段、dimension 四值、severity 枚举、Word/Transcript/SkillState/SessionMeta 字段对齐；目录结构基准改为 pipeline/main/client/data/docs；明确四人团队。 |
 | v1.3 | POST /diagnose 统一为音频上传方案；错误码 400/422 边界明确；字段名 scenario 统一为 scenario_params。 |
 | v1.4 | APK 内嵌离线诊断引擎（Chaquopy）：后端源码、FastAPI/uvicorn/Pydantic v2、全部契约字段与 OIS 规则完全不变，仅将手机内嵌 Python 运行时从 3.11 调整为 3.13。理由：Android 平台可用的 pydantic-core 预编译原生 wheel 为 cp313（cp311 无现成 Android wheel，本机亦无 NDK/Rust 工具链交叉编译）；兼容方案：云端/本机独立部署仍用 Python 3.11，两端共用同一份 `backend/app` 源码，API 与 schema 零改动。 |
+| v1.5 | HTTP 层扩展（不改变第 4 节任何核心字段/枚举，`schemas.py` 零改动）：`POST /diagnose` 的 `visual_metrics` 可选增加 `framing`（`head`/`half`/`full`），`framing=head` 时视觉诊断跳过手势项；后端按既有 `scenario_params` 对镜头类 OIS 做场景加权（竞赛演讲重眼神、轻手势；报告重肢体语言；面试/口语考试重眼神、轻手势）；客户端每次抓拍改为约 1 秒多帧小视频，仅保存在本机，上传的仍只有聚合数值。 |

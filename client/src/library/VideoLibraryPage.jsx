@@ -7,6 +7,7 @@ import {
   listAllVideos,
   removeVideo,
 } from '../storage/videoStore.js';
+import { parseVideoLink } from './videoLinks.js';
 
 /**
  * In-app example-video platform.
@@ -49,9 +50,14 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(null);
+  const [embed, setEmbed] = useState(null);
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
   const urlInputRef = useRef(null);
+  const linkPreview = useMemo(
+    () => (form.url && !form.file ? parseVideoLink(form.url) : null),
+    [form.url, form.file],
+  );
 
   const revokePlaying = useCallback(() => {
     const current = playingRef.current;
@@ -97,7 +103,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   const handleSave = async () => {
     setError('');
     if (!form.file && !isValidVideoUrl(form.url)) {
-      setError('请粘贴以 http:// 或 https:// 开头的视频链接，或从手机里选一个视频文件。');
+      setError('请粘贴 B 站 / 抖音 / YouTube 的分享文案或视频链接（以 http:// 或 https:// 开头），也可以从手机里选一个视频文件。');
       return;
     }
     if (form.file && form.file.size > MAX_LOCAL_VIDEO_BYTES) {
@@ -139,8 +145,19 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
     }
   };
 
+  const handleEmbed = (video, link) => {
+    if (embed && embed.id === video.id) {
+      setEmbed(null);
+      return;
+    }
+    if (link && link.canEmbed) {
+      setEmbed({ id: video.id, url: link.embedUrl });
+    }
+  };
+
   const handleRemove = async (id) => {
     if (playingRef.current && playingRef.current.id === id) revokePlaying();
+    if (embed && embed.id === id) setEmbed(null);
     await removeVideo(id);
     await load();
   };
@@ -155,7 +172,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       <section className="lib-intro">
         <h2>🎬 你自己的示范视频平台</h2>
         <p>
-          想给某个技能加示范视频，直接点下面的「＋ 添加视频」：可以粘贴网页视频地址，也可以从手机里选一段视频存进来（单个不超过 {MAX_VIDEO_MB}MB，更大的视频建议改用网址）。
+          想给某个技能加示范视频，直接点下面的「＋ 添加视频」：可以粘贴 B 站、抖音、YouTube 的分享文案或链接（只保存网址和视频编号，不占手机空间，播放时需联网），也可以从手机里选一段视频存进来（单个不超过 {MAX_VIDEO_MB}MB，更大的视频建议改用网址）。
           视频按技能分类保存，随时打开对照练习，不需要离开软件、也不会上传到服务器。
         </p>
         <div className="lib-intro-actions">
@@ -233,16 +250,23 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             />
           </label>
           <label>
-            方式一：粘贴网页视频地址（大视频推荐）
+            方式一：粘贴视频链接或整段分享文案（B 站 / 抖音 / YouTube；大视频推荐）
             <input
               ref={urlInputRef}
-              type="url"
+              type="text"
               inputMode="url"
-              placeholder="https://..."
+              placeholder="例如：【标题】 https://b23.tv/xxxx 或 https://www.bilibili.com/video/BV..."
               value={form.url}
               onChange={(event) => setForm((prev) => ({ ...prev, url: event.target.value, file: event.target.value ? null : prev.file }))}
             />
           </label>
+          {form.url && !form.file ? (
+            <p className={`lib-link-preview${linkPreview ? '' : ' is-bad'}`} role="status">
+              {linkPreview
+                ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? '（保存后可在软件内直接播放）' : '（保存后点播放会用浏览器打开，需要联网）'}`
+                : '还没识别到网址：请把整段分享文案粘贴进来，确保里面有 http:// 或 https:// 开头的链接。'}
+            </p>
+          ) : null}
           <label>
             方式二：从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用方式一加网址）
             <input
@@ -294,11 +318,16 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
         </section>
       ) : (
         <ul className="lib-videos">
-          {shown.map((video) => (
+          {shown.map((video) => {
+            const link = video.kind === 'link' ? parseVideoLink(video.url) : null;
+            const platformLabel = link ? link.platformLabel : KIND_LABEL[video.kind] || '视频';
+            return (
             <li className="lib-video" key={video.id}>
               <div className="lib-video-head">
                 <strong>{video.title}</strong>
-                <span className={`lib-kind lib-kind-${video.kind}`}>{KIND_LABEL[video.kind] || '视频'}</span>
+                <span className={`lib-kind lib-kind-${video.kind}`}>
+                  {video.kind === 'link' ? `${platformLabel}${link && link.videoId ? ` · ${link.videoId}` : ''}` : KIND_LABEL[video.kind] || '视频'}
+                </span>
               </div>
               <p className="lib-video-cat">
                 {video.skill} · {skillPlainName(video.skill) || '技能示范'}
@@ -306,11 +335,31 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
               {video.note ? <p className="lib-video-note">{video.note}</p> : null}
               <p className="lib-meta">
                 {formatDate(video.createdAt)}
-                {video.kind === 'file' && video.size ? ` · ${formatSize(video.size)} · 已保存在本机` : ' · 链接保存在本机'}
+                {video.kind === 'file'
+                  ? (video.size ? ` · ${formatSize(video.size)} · 已保存在本机` : ' · 已保存在本机')
+                  : ' · 只保存链接，不占手机空间；播放需联网'}
               </p>
               <div className="lib-video-actions">
                 {video.kind === 'link' ? (
-                  <a className="lib-play" href={video.url} target="_blank" rel="noopener noreferrer">▶ 播放学习</a>
+                  <>
+                    {link && link.canEmbed ? (
+                      <button
+                        type="button"
+                        className="lib-play"
+                        onClick={() => handleEmbed(video, link)}
+                      >
+                        {embed && embed.id === video.id ? '■ 收起播放' : '▶ 播放学习'}
+                      </button>
+                    ) : null}
+                    <a
+                      className={link && link.canEmbed ? 'lib-open' : 'lib-play'}
+                      href={video.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {link && link.canEmbed ? '↗ 在浏览器打开' : '▶ 播放学习（浏览器打开）'}
+                    </a>
+                  </>
                 ) : (
                   <button type="button" className="lib-play" onClick={() => handlePlay(video)}>
                     {playing && playing.id === video.id ? '■ 停止播放' : '▶ 播放学习'}
@@ -318,11 +367,29 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
                 )}
                 <button type="button" className="lib-del" onClick={() => handleRemove(video.id)}>删除</button>
               </div>
+              {video.kind === 'link' && link && link.canEmbed && embed && embed.id === video.id ? (
+                <>
+                  <div className="lib-embed">
+                    <iframe
+                      src={embed.url}
+                      title={video.title}
+                      loading="lazy"
+                      allowFullScreen
+                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                  <p className="lib-embed-note">
+                    软件内嵌播放（{link.platformLabel}）需要联网；如果画面没有加载，点「在浏览器打开」。
+                  </p>
+                </>
+              ) : null}
               {playing && playing.id === video.id ? (
                 <video className="lib-player" src={playing.url} controls autoPlay playsInline />
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

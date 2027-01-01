@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { skillVideoKeyword } from '../labels.js';
+import { parseVideoLink } from '../library/videoLinks.js';
 import {
   MAX_LOCAL_VIDEO_BYTES,
   addVideo,
@@ -41,9 +42,14 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   const [url, setUrl] = useState('');
   const [file, setFile] = useState(null);
   const [playing, setPlaying] = useState(null);
+  const [embed, setEmbed] = useState(null);
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
   const urlInputRef = useRef(null);
+  const linkPreview = useMemo(
+    () => (url && !file ? parseVideoLink(url) : null),
+    [url, file],
+  );
 
   const revokePlaying = useCallback(() => {
     const current = playingRef.current;
@@ -93,7 +99,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   const handleSave = async () => {
     setError('');
     if (!file && !isValidVideoUrl(url)) {
-      setError('请粘贴以 http:// 或 https:// 开头的视频链接，或从手机里选一个视频文件。');
+      setError('请粘贴 B 站 / 抖音 / YouTube 的分享文案或视频链接（以 http:// 或 https:// 开头），或从手机里选一个视频文件。');
       return;
     }
     if (file && file.size > MAX_LOCAL_VIDEO_BYTES) {
@@ -135,6 +141,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
 
   const handleRemove = async (id) => {
     if (playingRef.current && playingRef.current.id === id) revokePlaying();
+    if (embed && embed.id === id) setEmbed(null);
     await removeVideo(id);
     await load();
   };
@@ -188,12 +195,17 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
             </p>
           ) : (
             <ul className="tp-video-list">
-              {videos.map((video) => (
+              {videos.map((video) => {
+                const link = video.kind === 'link' ? parseVideoLink(video.url) : null;
+                const kindText = link
+                  ? `${link.platformLabel}${link.videoId ? ` · ${link.videoId}` : ''}`
+                  : KIND_LABEL[video.kind] || '视频';
+                return (
                 <li className="tp-video-item" key={video.id}>
                   <div className="tp-video-item-head">
                     <strong>{video.title}</strong>
                     <span className={`tp-video-kind tp-video-kind-${video.kind}`}>
-                      {KIND_LABEL[video.kind] || '视频'}
+                      {kindText}
                     </span>
                   </div>
                   {video.note ? <p className="tp-video-note">{video.note}</p> : null}
@@ -202,14 +214,31 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                   ) : null}
                   <div className="tp-video-actions">
                     {video.kind === 'link' ? (
-                      <a
-                        className="tp-video-open"
-                        href={video.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        ▶ 播放学习（浏览器打开）
-                      </a>
+                      <>
+                        {link && link.canEmbed ? (
+                          <button
+                            type="button"
+                            className="tp-video-open"
+                            onClick={() =>
+                              setEmbed((current) =>
+                                current && current.id === video.id
+                                  ? null
+                                  : { id: video.id, url: link.embedUrl },
+                              )
+                            }
+                          >
+                            {embed && embed.id === video.id ? '■ 收起播放' : '▶ 播放学习'}
+                          </button>
+                        ) : null}
+                        <a
+                          className={link && link.canEmbed ? 'tp-video-open' : 'tp-video-open tp-video-open-link'}
+                          href={video.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {link && link.canEmbed ? '↗ 浏览器打开' : '▶ 播放学习（浏览器打开）'}
+                        </a>
+                      </>
                     ) : (
                       <button type="button" className="tp-video-open" onClick={() => handlePlay(video)}>
                         {playing && playing.id === video.id ? '■ 暂停播放' : '▶ 播放学习'}
@@ -223,6 +252,18 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                       删除
                     </button>
                   </div>
+                  {video.kind === 'link' && link && link.canEmbed && embed && embed.id === video.id ? (
+                    <div className="lib-embed tp-video-embed">
+                      <iframe
+                        src={embed.url}
+                        title={video.title}
+                        loading="lazy"
+                        allowFullScreen
+                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  ) : null}
                   {playing && playing.id === video.id ? (
                     <video
                       className="tp-video-player"
@@ -233,7 +274,8 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                     />
                   ) : null}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
 
@@ -250,12 +292,12 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                 />
               </label>
               <label>
-                视频链接（粘贴网页视频地址，大视频推荐）
+                视频链接（粘贴 B 站 / 抖音 / YouTube 链接或整段分享文案，大视频推荐）
                 <input
                   ref={urlInputRef}
-                  type="url"
+                  type="text"
                   inputMode="url"
-                  placeholder="https://..."
+                  placeholder="例如：【标题】 https://b23.tv/xxxx"
                   value={url}
                   onChange={(event) => {
                     setUrl(event.target.value);
@@ -267,6 +309,13 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                   }}
                 />
               </label>
+              {url && !file ? (
+                <p className={`lib-link-preview${linkPreview ? '' : ' is-bad'} tp-video-preview`} role="status">
+                  {linkPreview
+                    ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? '（可在软件内直接播放）' : '（会用浏览器打开，需要联网）'}`
+                    : '还没识别到网址：请粘贴包含 http:// 或 https:// 的完整分享文案。'}
+                </p>
+              ) : null}
               <label>
                 或从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用上面的链接添加）
                 <input

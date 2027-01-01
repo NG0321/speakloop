@@ -57,7 +57,7 @@
 | `reference_text` | str | 是 | 英文参考稿；为空返回 `EMPTY_REFERENCE_TEXT` |
 | `scenario_params` | JSON str | 否 | 见契约 4.5，不合法返回 `BAD_SCENARIO_PARAMS` |
 | `anxiety_before` | int | 否 | 1—5；超出范围返回 `INVALID_REQUEST` |
-| `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `frames_sampled` / `duration_sec`），只传数值，不上传原始画面；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
+| `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `frames_sampled` / `duration_sec`），另可带可选 `framing`（`head` / `half` / `full`，缺省或非法时按 `half` 处理；`head` 表示画面只拍到头，后端跳过手势项）；只传数值，不上传原始画面或小视频；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；后端按既有 `scenario_params` 对镜头项加权（观众 ≥100 的竞赛演讲更重视眼神对视、手势项降级；10—99 的报告场景更重视手势等肢体语言；1—9 的面试/口语考试更重视眼神、手势降级）；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
 
 > `session_meta` 与 `transcript` 由服务端根据音频生成，不作为请求字段。客户端不传转写文本。
 
