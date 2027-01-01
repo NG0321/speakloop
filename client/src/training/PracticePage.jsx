@@ -300,12 +300,16 @@ export default function PracticePage({
     async (recorder) => {
       clearTimer();
       setPhase('analyzing');
-      const { blob, durationSec } = recorder.stop();
-      recorderRef.current = null;
+      if (recorderRef.current === recorder) recorderRef.current = null;
+      const { blob, durationSec, reason: stopReason } = await recorder.stop();
       const visualInfo = stopVisualSafely();
       if (!blob || durationSec < MIN_RECORD_SECONDS) {
         setPhase('failed');
-        setError('录音太短（需至少 0.5 秒），请重新录一遍。');
+        setError(
+          stopReason === 'silent' || stopReason === 'empty' || stopReason === 'decode'
+            ? '没有录到声音，请检查麦克风是否被其他应用占用或静音，然后再录一遍。'
+            : '录音太短（需至少 0.5 秒），请重新录一遍。',
+        );
         return;
       }
       const readingText = script.trim();
@@ -380,18 +384,24 @@ export default function PracticePage({
     setPhase('requesting');
     const recorder = new WavRecorder();
     try {
-      await recorder.start({
-        maxSeconds: limitSec,
-        onLimitReached: () => {
-          if (recorderRef.current) stopAndAnalyze(recorderRef.current);
-        },
-      });
-      recorderRef.current = recorder;
+      // Open the camera first so the recording clock starts when the user can
+      // actually see the recording state, matching the main recording flow.
       const vs = visualRef.current;
       if (vs && vs.enabled && vs.start) {
         const framing = readSettings().cameraFraming === 'head' ? 'head' : 'half';
-        await vs.start({ durationHintSec: limitSec, framing });
+        try {
+          await vs.start({ durationHintSec: limitSec, framing });
+        } catch (_) {
+          /* camera failure degrades inside the hook and never blocks audio */
+        }
       }
+      await recorder.start({
+        maxSeconds: limitSec,
+        onLimitReached: () => {
+          if (recorderRef.current === recorder) stopAndAnalyze(recorder);
+        },
+      });
+      recorderRef.current = recorder;
       clearTimer();
       timerRef.current = window.setInterval(() => {
         if (recorderRef.current) setElapsedSec(recorderRef.current.elapsedSec);
@@ -400,6 +410,7 @@ export default function PracticePage({
       setPhase('recording');
     } catch (err) {
       recorder.cancel();
+      stopVisualSafely();
       setPhase('failed');
       const name = err && err.name ? err.name : '';
       setError(
@@ -408,7 +419,7 @@ export default function PracticePage({
           : '无法开始录音，请检查麦克风权限后重试。',
       );
     }
-  }, [clearTimer, limitSec, phase, script, stopAndAnalyze]);
+  }, [clearTimer, limitSec, phase, script, stopAndAnalyze, stopVisualSafely]);
 
   const handleCopy = useCallback(async () => {
     const text = script.trim();

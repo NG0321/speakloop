@@ -485,7 +485,7 @@ export default function App() {
   );
 
   const finalizeRecording = useCallback(
-    (reason) => {
+    async (reason) => {
       clearTimer();
       // Finish local sampling before the upload. The backend only receives the
       // aggregate numbers; the small local stills stay on this device and are
@@ -509,17 +509,19 @@ export default function App() {
       setPaused(false);
       const recorder = recorderRef.current;
       if (!recorder) return;
-      const { blob, durationSec } = recorder.stop();
       recorderRef.current = null;
+      const { blob, durationSec, reason: stopReason } = await recorder.stop();
       setElapsedSec(durationSec);
 
       if (!blob || durationSec < MIN_RECORD_SECONDS) {
         setPendingBlob(null);
         setPhase('stopped');
         setMessage(
-          reason === 'limit'
-            ? `已达到 ${activeLimitRef.current} 秒上限，自动停止；本次录音过短，请重录。`
-            : '录音太短（需至少 0.5 秒），请重录后再上传。',
+          stopReason === 'silent' || stopReason === 'empty' || stopReason === 'decode'
+            ? '没有录到声音，请检查麦克风是否被其他应用占用或静音，然后再录一遍。'
+            : reason === 'limit'
+              ? `已达到 ${activeLimitRef.current} 秒上限，自动停止；本次录音过短，请重录。`
+              : '录音太短（需至少 0.5 秒），请重录后再上传。',
         );
         return;
       }
@@ -532,15 +534,15 @@ export default function App() {
     [clearTimer, upload, stopVisual, getUploadMetrics, getUploadSnapshots],
   );
 
-  const handleTrackEnded = useCallback(() => {
+  const handleTrackEnded = useCallback(async () => {
     clearTimer();
     stopVisual();
     pendingVisualRef.current = null;
     setPaused(false);
     const recorder = recorderRef.current;
     if (recorder) {
-      const { blob, durationSec } = recorder.stop();
       recorderRef.current = null;
+      const { blob, durationSec } = await recorder.stop();
       setElapsedSec(durationSec);
       setPendingBlob(blob && durationSec >= MIN_RECORD_SECONDS ? blob : null);
     }
