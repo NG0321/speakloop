@@ -486,6 +486,25 @@
   color: var(--red);
 }
 
+.rec-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 14px 4px 6px;
+}
+
+.rec-ready strong {
+  font-size: 16px;
+}
+
+.rec-ready span {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
 /* ---------- Fullscreen teleprompter ---------- */
 
 .prompt-page {
@@ -645,6 +664,29 @@
 .prompt-btn:disabled {
   opacity: 0.5;
   box-shadow: none;
+}
+
+.prompt-btn-start {
+  min-width: 200px;
+  height: 62px;
+  font-size: 17px;
+}
+
+.prompt-ready-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #eaf2ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .prompt-overlay {

@@ -196,6 +196,9 @@ export default function App() {
   const visualStateRef = useRef(visual);
   visualStateRef.current = visual;
 
+  // Which layout the user picked in the consent sheet ('fullscreen' | 'direct').
+  // Recording only starts after the explicit 「开始录音」 tap, never on consent.
+  const startModeRef = useRef('direct');
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
   const abortRef = useRef(null);
@@ -577,7 +580,9 @@ export default function App() {
         });
         setPhase('recording');
         startTimer();
-        if (fullscreen) navigate({ name: 'teleprompter' });
+        if (fullscreen && routeRef.current.name !== 'teleprompter') {
+          navigate({ name: 'teleprompter' });
+        }
       } catch (error) {
         stopVisual();
         pendingVisualRef.current = null;
@@ -586,6 +591,11 @@ export default function App() {
         setPhase('idle');
         const name = error && error.name ? error.name : '';
         setMessage(MIC_ERROR_TEXT[name] || '无法开始录音，请检查麦克风权限后重试。');
+        // Errors are shown on the recording home page, so leave the
+        // teleprompter if the user was standing by there.
+        if (routeRef.current && routeRef.current.name === 'teleprompter') {
+          navigate({ name: 'record' }, { replace: true });
+        }
       }
     },
     [
@@ -613,13 +623,55 @@ export default function App() {
     navigate({ name: 'record', consent: true });
   }, [referenceText, navigate]);
 
-  const handleConsentFullscreen = useCallback(() => {
-    void beginRecording({ fullscreen: true });
+  // Step 1 after 「开始演讲测试」 + consent choice: enter a ready state only.
+  // The microphone/camera stay closed until the user taps 「开始录音」.
+  const prepareRecording = useCallback(
+    ({ fullscreen = false } = {}) => {
+      if (!referenceText.trim()) {
+        setMessage('请先填写英文参考稿，再开始测试。');
+        return;
+      }
+      startModeRef.current = fullscreen ? 'fullscreen' : 'direct';
+      clearTimer();
+      setPendingBlob(null);
+      setElapsedSec(0);
+      setPaused(false);
+      setMessage('');
+      setPhase('ready');
+      // Replace the consent-sheet history entry so back never reopens it.
+      if (fullscreen) {
+        navigate({ name: 'teleprompter' }, { replace: true });
+      } else {
+        navigate({ name: 'record' }, { replace: true });
+      }
+    },
+    [referenceText, clearTimer, navigate],
+  );
+
+  // Step 2: explicit 「开始录音」 tap actually starts mic + camera sampling.
+  const handleStartNow = useCallback(() => {
+    void beginRecording({ fullscreen: startModeRef.current === 'fullscreen' });
   }, [beginRecording]);
 
+  const handleCancelReady = useCallback(() => {
+    setPhase('idle');
+    setMessage('');
+  }, []);
+
+  const handleTeleprompterBack = useCallback(() => {
+    // Leaving the teleprompter while only standing by cancels the ready state;
+    // an in-progress recording keeps running in the background as before.
+    if (phase === 'ready') setPhase('idle');
+    back();
+  }, [phase, back]);
+
+  const handleConsentFullscreen = useCallback(() => {
+    prepareRecording({ fullscreen: true });
+  }, [prepareRecording]);
+
   const handleConsentDirect = useCallback(() => {
-    void beginRecording({ fullscreen: false });
-  }, [beginRecording]);
+    prepareRecording({ fullscreen: false });
+  }, [prepareRecording]);
 
   const handleConsentCancel = useCallback(() => {
     back();
@@ -863,6 +915,8 @@ export default function App() {
             onConsentFullscreen={handleConsentFullscreen}
             onConsentDirect={handleConsentDirect}
             onConsentCancel={handleConsentCancel}
+            onStartNow={handleStartNow}
+            onCancelReady={handleCancelReady}
             onStop={handleStop}
             onPauseToggle={handlePauseToggle}
             onEnterTeleprompter={() => navigate({ name: 'teleprompter' })}
@@ -880,7 +934,8 @@ export default function App() {
             phase={phase}
             paused={paused}
             message={message}
-            onBack={back}
+            onBack={handleTeleprompterBack}
+            onStartNow={handleStartNow}
             onPauseToggle={handlePauseToggle}
             onSubmit={handleStop}
             onRetry={handleRetry}

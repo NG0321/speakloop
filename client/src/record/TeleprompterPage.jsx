@@ -27,12 +27,14 @@ export default function TeleprompterPage({
   paused,
   message,
   onBack,
+  onStartNow,
   onPauseToggle,
   onSubmit,
   onRetry,
 }) {
   const [fontSize, setFontSize] = useState(30);
 
+  const ready = phase === 'ready';
   const recording = phase === 'recording';
   const busy = phase === 'requesting' || phase === 'uploading';
 
@@ -45,13 +47,15 @@ export default function TeleprompterPage({
         <div className={`prompt-status${recording && !paused ? ' is-live' : ''}`} role="status">
           <span className="prompt-dot" aria-hidden="true" />
           <span>
-            {paused
-              ? '已暂停'
-              : recording
-                ? `录音中 ${formatClock(elapsedSec)} / ${formatClock(limitSec || 120)}`
-                : phase === 'uploading'
-                  ? '正在生成报告…'
-                  : '录音'}
+            {ready
+              ? '准备就绪 · 还未开始'
+              : paused
+                ? '已暂停'
+                : recording
+                  ? `录音中 ${formatClock(elapsedSec)} / ${formatClock(limitSec || 120)}`
+                  : phase === 'uploading'
+                    ? '正在生成报告…'
+                    : '录音'}
           </span>
         </div>
         <div className="prompt-font" aria-label="调整字号">
@@ -86,26 +90,45 @@ export default function TeleprompterPage({
         <div className="prompt-paused-banner" role="status">已暂停录音，点「继续」恢复</div>
       ) : null}
 
-      <footer className="prompt-dock">
-        <button
-          type="button"
-          className="prompt-btn prompt-btn-pause"
-          onClick={onPauseToggle}
-          disabled={!recording}
-        >
-          {paused ? <PlayIcon /> : <PauseIcon />}
-          <span>{paused ? '继续' : '暂停'}</span>
-        </button>
-        <button
-          type="button"
-          className="prompt-btn prompt-btn-submit"
-          onClick={onSubmit}
-          disabled={!recording}
-        >
-          <CheckIcon />
-          <span>提交</span>
-        </button>
-      </footer>
+      {ready ? (
+        <div className="prompt-ready-banner" role="status">
+          还没开始录音，点下方「开始录音」才会计时和抓拍
+        </div>
+      ) : null}
+
+      {ready ? (
+        <footer className="prompt-dock">
+          <button
+            type="button"
+            className="prompt-btn prompt-btn-submit prompt-btn-start"
+            onClick={onStartNow}
+          >
+            <PlayIcon />
+            <span>开始录音</span>
+          </button>
+        </footer>
+      ) : (
+        <footer className="prompt-dock">
+          <button
+            type="button"
+            className="prompt-btn prompt-btn-pause"
+            onClick={onPauseToggle}
+            disabled={!recording}
+          >
+            {paused ? <PlayIcon /> : <PauseIcon />}
+            <span>{paused ? '继续' : '暂停'}</span>
+          </button>
+          <button
+            type="button"
+            className="prompt-btn prompt-btn-submit"
+            onClick={onSubmit}
+            disabled={!recording}
+          >
+            <CheckIcon />
+            <span>提交</span>
+          </button>
+        </footer>
+      )}
 
       {busy ? (
         <div className="prompt-overlay" role="status">

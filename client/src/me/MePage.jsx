@@ -2,10 +2,10 @@ import { MicIcon } from '../components/icons.jsx';
 import { levelShort } from '../labels.js';
 
 /**
- * 「我的」页：账号信息、练习概况、隐私说明与折叠起来的 DEV-ONLY 调试入口。
+ * 「我的」页：账号信息、练习概况与隐私说明。
  *
- * All "演示数据" buttons use static mock fixtures and are reachable only
- * through this explicitly labelled developer section.
+ * The DEV-ONLY debug section is rendered only in local dev builds
+ * (import.meta.env.DEV); release APKs never expose it to end users.
  */
 export default function MePage({
   user,
@@ -25,7 +25,7 @@ export default function MePage({
     <main className="tab-page me-page">
       <header className="tab-head">
         <h1>我的</h1>
-        <p>账号与练习记录、数据说明与开发调试</p>
+        <p>账号与练习记录、数据说明</p>
       </header>
 
       {loggedIn ? (
@@ -116,28 +116,30 @@ export default function MePage({
         </ul>
       </section>
 
-      <section className="me-card">
-        <details className="me-dev">
-          <summary>开发调试入口（DEV-ONLY）</summary>
-          <p className="me-hint">
-            以下按钮使用写死的开发夹具（mock），仅用于离线预览页面渲染，不代表真实诊断结果，也不会写入训练记录。
-          </p>
-          <div className="me-dev-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoReport}>
-              演示数据预览报告
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoVisual}>
-              演示数据预览视觉建议
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoTraining}>
-              演示数据预览训练页
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoTrainingLow}>
-              演示数据（低焦虑对照）
-            </button>
-          </div>
-        </details>
-      </section>
+      {import.meta.env.DEV ? (
+        <section className="me-card">
+          <details className="me-dev">
+            <summary>开发调试入口（DEV-ONLY）</summary>
+            <p className="me-hint">
+              以下按钮使用写死的开发夹具（mock），仅用于离线预览页面渲染，不代表真实诊断结果，也不会写入训练记录。
+            </p>
+            <div className="me-dev-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoReport}>
+                演示数据预览报告
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoVisual}>
+                演示数据预览视觉建议
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoTraining}>
+                演示数据预览训练页
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenDemoTrainingLow}>
+                演示数据（低焦虑对照）
+              </button>
+            </div>
+          </details>
+        </section>
+      ) : null}
 
       <p className="me-version">SpeakLoop · 第二十届软创大赛 · 契约版本 v1.3</p>
     </main>

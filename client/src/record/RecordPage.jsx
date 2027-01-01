@@ -58,6 +58,8 @@ export default function RecordPage({
   onConsentFullscreen,
   onConsentDirect,
   onConsentCancel,
+  onStartNow,
+  onCancelReady,
   onStop,
   onPauseToggle,
   onEnterTeleprompter,
@@ -99,6 +101,7 @@ export default function RecordPage({
   };
 
   const showSession =
+    phase === 'ready' ||
     phase === 'recording' ||
     phase === 'requesting' ||
     phase === 'uploading' ||
@@ -133,6 +136,23 @@ export default function RecordPage({
 
       {showSession ? (
         <section className="rec-card rec-session">
+          {phase === 'ready' ? (
+            <>
+              <div className="rec-ready">
+                <strong>准备就绪，还未开始录音</strong>
+                <span>找好位置、调整好姿势和音量，准备好后点下方「开始录音」才会真正计时。</span>
+              </div>
+              <div className="rec-actions">
+                <button type="button" className="btn btn-secondary" onClick={onCancelReady}>
+                  取消
+                </button>
+                <button type="button" className="btn btn-primary" onClick={onStartNow}>
+                  开始录音
+                </button>
+              </div>
+            </>
+          ) : null}
+
           {phase === 'recording' ? (
             <>
               <div className="rec-live">
@@ -517,16 +537,16 @@ export default function RecordPage({
           }}
         >
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-            <h3 id="consent-title">录音时全屏显示参考稿？</h3>
+            <h3 id="consent-title">要用全屏提词吗？</h3>
             <p>
-              开启后会自动进入全屏提词页面：参考稿字号更大、更好读，屏幕底部有「暂停 / 提交」按钮，方便边看稿边录音。
+              现在只是进入准备状态，不会马上开始录音：下一步还要再点一次「开始录音」才会计时和抓拍。全屏提词时参考稿字号更大、更好读，屏幕底部有「暂停 / 提交」按钮。
             </p>
             <div className="sheet-actions">
               <button type="button" className="btn btn-primary btn-block" onClick={onConsentFullscreen}>
-                全屏提词并开始
+                全屏提词（推荐）
               </button>
               <button type="button" className="btn btn-secondary btn-block" onClick={onConsentDirect}>
-                直接开始录音
+                普通录音页面
               </button>
               <button type="button" className="btn btn-ghost btn-block" onClick={onConsentCancel}>
                 取消
