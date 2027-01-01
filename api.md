@@ -449,3 +449,5 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 **错误码**：`INVALID_REQUEST`（401，令牌缺失/无效/过期） / `PIPELINE_FAILURE`
 
 > 客户端本地（IndexedDB，按 `user_id` 分区）保存该账号的诊断报告、录音 WAV、镜头抓拍与培养方案；退出登录不会删除本机数据，重新登录同一手机号即可看到。
+
+> 离线兜底（客户端行为，不新增接口）：当 `/auth/send-code` 返回 404/405/5xx 或网络不可达时，客户端改用本机演示验证码在本机创建账号（`user_id` 形如 `u-local-xxxxxxxx`，令牌形如 `local.<user_id>`），该账号的录音、抓拍与报告只保存在本机 IndexedDB；后端可用时仍优先走服务端接口。

@@ -34,6 +34,7 @@ export default function LoginPage({ onBack, onLoggedIn }) {
   const [sent, setSent] = useState(false);
   const [demoCode, setDemoCode] = useState('');
   const [phoneMasked, setPhoneMasked] = useState('');
+  const [localOnly, setLocalOnly] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -61,11 +62,12 @@ export default function LoginPage({ onBack, onLoggedIn }) {
       const response = await sendLoginCode(clean);
       setPhoneMasked(response.phone_masked || '');
       setDemoCode(response.demo_code || '');
+      setLocalOnly(Boolean(response.local_only));
       if (response.demo_code) setCode(response.demo_code);
       setSent(true);
       setCountdown(60);
     } catch (err) {
-      setError(describeAuthError(err));
+      setError(describeAuthError(err, 'code'));
     } finally {
       setBusy('');
     }
@@ -96,7 +98,7 @@ export default function LoginPage({ onBack, onLoggedIn }) {
       });
       await onLoggedIn(response.token, response.user);
     } catch (err) {
-      setError(describeAuthError(err));
+      setError(describeAuthError(err, 'login'));
     } finally {
       setBusy('');
     }
@@ -110,6 +112,7 @@ export default function LoginPage({ onBack, onLoggedIn }) {
       setError('');
       setSent(false);
       setDemoCode('');
+      setLocalOnly(false);
       setCode('');
       setCountdown(0);
     } catch (err) {
@@ -124,6 +127,7 @@ export default function LoginPage({ onBack, onLoggedIn }) {
     setError('');
     setSent(false);
     setDemoCode('');
+    setLocalOnly(false);
     setCode('');
     setCountdown(0);
   };
@@ -190,10 +194,17 @@ export default function LoginPage({ onBack, onLoggedIn }) {
 
         {sent ? (
           demoCode ? (
-            <p className="login-demo-hint" role="status">
-              演示环境没有接入真实短信：验证码是 <strong>{demoCode}</strong>
-              {phoneMasked ? `（已发送到 ${phoneMasked}）` : ''}，已自动填入，直接点登录即可。
-            </p>
+            localOnly ? (
+              <p className="login-demo-hint" role="status">
+                当前服务器还没有登录接口或暂时连不上，已改用<strong>本机演示验证码</strong>：
+                <strong>{demoCode}</strong>，已自动填入，直接点登录即可（账号数据只保存在这台手机里）。
+              </p>
+            ) : (
+              <p className="login-demo-hint" role="status">
+                演示环境没有接入真实短信：验证码是 <strong>{demoCode}</strong>
+                {phoneMasked ? `（已发送到 ${phoneMasked}）` : ''}，已自动填入，直接点登录即可。
+              </p>
+            )
           ) : (
             <p className="login-demo-hint" role="status">
               验证码已发送，请查收短信。

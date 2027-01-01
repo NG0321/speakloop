@@ -33,7 +33,7 @@ import TabBar from './components/TabBar.jsx';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
 import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
-import { fetchMe } from './api/auth.js';
+import { fetchMe, isLocalToken } from './api/auth.js';
 import {
   listAccountReports,
   patchAccountReport,
@@ -271,6 +271,8 @@ export default function App() {
     const saved = readStoredAuth();
     if (!saved) return;
     setUser({ ...saved.user, token: saved.token });
+    // Device-local demo accounts have no server session to re-validate.
+    if (isLocalToken(saved.token)) return;
     let cancelled = false;
     (async () => {
       try {
