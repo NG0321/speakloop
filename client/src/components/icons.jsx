@@ -116,3 +116,79 @@ export function TrashIcon() {
     </Svg>
   );
 }
+
+export function BriefcaseIcon() {
+  return (
+    <Svg>
+      <rect x="3" y="7.5" width="18" height="12" rx="2" />
+      <path d="M9 7.5V5.5h6v2" />
+      <path d="M3 12.5h18" />
+    </Svg>
+  );
+}
+
+export function ExamIcon() {
+  return (
+    <Svg>
+      <path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
+      <path d="M8 9h8" />
+      <path d="M8 12h5" />
+    </Svg>
+  );
+}
+
+export function TrophyIcon() {
+  return (
+    <Svg>
+      <path d="M8 4.5h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 6H5.5v1.5A2.5 2.5 0 0 0 8 10" />
+      <path d="M16 6h2.5v1.5A2.5 2.5 0 0 1 16 10" />
+      <path d="M12 13.5V17" />
+      <path d="M8.5 20h7" />
+    </Svg>
+  );
+}
+
+export function ChartIcon() {
+  return (
+    <Svg>
+      <path d="M4 20h16" />
+      <path d="M7 20V12" />
+      <path d="M12 20V6" />
+      <path d="M17 20V10" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Svg>
+      <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12" />
+      <circle cx="16" cy="7" r="1.8" />
+      <circle cx="10" cy="12" r="1.8" />
+      <circle cx="18" cy="17" r="1.8" />
+    </Svg>
+  );
+}
+
+/** Framing pictogram: camera frame cropped right below the chin. */
+export function FramingHeadIcon() {
+  return (
+    <svg viewBox="0 0 48 52" width="46" height="50" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="7" y="4" width="34" height="44" rx="4" />
+      <circle cx="24" cy="21" r="7.5" />
+      <path d="M12 38h24" strokeDasharray="3 2.5" />
+    </svg>
+  );
+}
+
+/** Framing pictogram: head plus shoulders inside the frame. */
+export function FramingHalfIcon() {
+  return (
+    <svg viewBox="0 0 48 52" width="46" height="50" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="7" y="4" width="34" height="44" rx="4" />
+      <circle cx="24" cy="19" r="7" />
+      <path d="M11 48c0-8 5.8-14 13-14s13 6 13 14" />
+    </svg>
+  );
+}

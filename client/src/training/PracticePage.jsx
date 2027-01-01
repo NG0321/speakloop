@@ -116,7 +116,7 @@ function OisBlock({ item, praise = false }) {
   return (
     <article className={`pc-ois ${praise ? 'is-praise' : `is-improve sev-${sev}`}`}>
       <div className="pc-ois-head">
-        <span className="pc-ois-tone">{praise ? '👍 做得好' : SEVERITY_LABEL[sev]}</span>
+        <span className="pc-ois-tone">{praise ? '做得好' : SEVERITY_LABEL[sev]}</span>
         <span className="pc-ois-time">{formatTimeRange(item.time_range)}</span>
       </div>
       <div className="pc-ois-row">
@@ -160,7 +160,7 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
             <p>{drill.name} · {skillPlainName(drill.related_sub_skill) || drill.skill_label}</p>
           </div>
           <span className={`pc-verdict ${passed ? 'is-pass' : 'is-try'}`}>
-            {passed ? '✓ 过关啦' : '↻ 再练一次更稳'}
+            {passed ? '过关了' : '再练一次更稳'}
           </span>
         </div>
 
@@ -180,23 +180,23 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
         </div>
 
         <section className="pc-block pc-block-praise">
-          <h3>👍 夸奖与亮点</h3>
+          <h3>夸奖与亮点</h3>
           <p className="pc-block-lead">
             {passed
-              ? '系统判定这次过关了：下面这几条是本次读得稳、可以留着的做法（原文来自后端诊断）。'
-              : '下面这些是本次表现里负担较轻的部分，先肯定它们，再往下看可以照顾的点。'}
+              ? '这次过关了。下面是这次读得稳、可以保留的做法。'
+              : '先看这次做得好的地方。'}
           </p>
           {praiseItems.length > 0 ? (
             praiseItems.map((item) => <OisBlock item={item} praise key={item.id} />)
           ) : (
-            <p className="pc-block-empty">本轮未分出低严重度条目，完整内容见下方「可以提升的点」。</p>
+            <p className="pc-block-empty">这次没有单独列出夸奖条目，往下看可以提升的地方。</p>
           )}
         </section>
 
         <section className="pc-block pc-block-improve">
-          <h3>🚀 可以提升的点</h3>
+          <h3>可以提升的点</h3>
           <p className="pc-block-lead">
-            按严重程度配色：<b className="pc-sev-red">红色 = 高（优先改）</b>，<b className="pc-sev-orange">橙色 = 中（值得改）</b>，<b className="pc-sev-green">绿色 = 低（小问题，有空再改）</b>。
+            <b className="pc-sev-red">红色 = 优先改</b>　<b className="pc-sev-orange">橙色 = 值得改</b>　<b className="pc-sev-green">绿色 = 有空再改</b>
           </p>
           {reasons.length > 0 ? (
             <div className="pc-reason-list">
@@ -208,15 +208,15 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
           {improveItems.length > 0 ? (
             improveItems.map((item) => <OisBlock item={item} key={item.id} />)
           ) : reasons.length === 0 ? (
-            <p className="pc-block-empty">本次后端没有给出需要重点修正的条目。</p>
+            <p className="pc-block-empty">这次没有需要重点修正的条目。</p>
           ) : null}
         </section>
 
         {frames.length > 0 ? (
           <section className="pc-block pc-block-frames">
-            <h3>📸 {frames.length} 段抓拍小视频（分段对比）</h3>
+            <h3>抓拍小视频（{frames.length} 段对比）</h3>
             <p className="pc-block-lead">
-              每段约 1 秒、连续 6 帧循环播放，分段数值取多帧中位数，避免刚好眨眼时判错；绿色表示达到参考线，橙色表示这段可以再照顾一下。画面与数值只保存在这台手机上，不会上传。
+              每段约 1 秒，自动循环播放；绿色达到参考线，橙色可以再照顾一下。只存在本机。
             </p>
             {framing ? (
               <p className="pc-frame-framing">
@@ -232,7 +232,7 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
 
         {fullText ? (
           <section className="pc-block pc-block-transcript">
-            <h3>📝 本次识别到的朗读内容</h3>
+            <h3>识别到的朗读内容</h3>
             <p>{fullText}</p>
           </section>
         ) : null}
@@ -485,10 +485,10 @@ export default function PracticePage({
 
       <section className="pc-script-card">
         <div className="pc-script-head">
-          <h2>📄 朗读稿子（边看边读）</h2>
+          <h2>朗读稿</h2>
           <div className="pc-script-actions">
             <button type="button" className="pc-mini-btn" onClick={handleCopy}>
-              {copied ? '✓ 已复制' : '复制稿子'}
+              {copied ? '已复制' : '复制稿子'}
             </button>
             <button type="button" className="pc-mini-btn" onClick={() => setFullscreen(true)}>
               大字全屏看稿
@@ -505,7 +505,7 @@ export default function PracticePage({
           aria-label="朗读稿子"
         />
         <p className="pc-script-hint">
-          可以改成自己的句子；系统按这里显示的稿子检查你有没有读全，录完会自动针对这一项给出分析。
+          可以改成自己的句子；录完会按这份稿子检查有没有读全。
         </p>
       </section>
 
@@ -514,7 +514,7 @@ export default function PracticePage({
           <strong>{elapsedSec.toFixed(1)} 秒</strong>
           <span>/ 最多 {limitSec} 秒</span>
           {phase === 'recording' && visual && visual.enabled ? (
-            <span className="pc-cam-tag">● 摄像头采样中（最多 6 段小视频）</span>
+            <span className="pc-cam-tag">镜头采样中（最多 6 段小视频）</span>
           ) : null}
         </div>
         <div className="pc-buttons">
@@ -533,7 +533,7 @@ export default function PracticePage({
           ) : null}
         </div>
         <p className="pc-control-note">
-          先点「开始练习录音」再读稿子；读完点「停止并提交分析」，结果会用大白话分颜色告诉你好在哪、下一步练什么。
+          点「开始练习录音」再读，读完点「停止并提交分析」。
         </p>
       </section>
 

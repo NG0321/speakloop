@@ -43,7 +43,7 @@ export default function MePage({
     <main className="tab-page me-page">
       <header className="tab-head">
         <h1>我的</h1>
-        <p>本机模式、练习记录与数据说明</p>
+        <p>本机模式 · 记录都在手机上</p>
       </header>
 
       <section className="me-account-card">
@@ -54,17 +54,13 @@ export default function MePage({
           onClick={() => setPickerOpen(true)}
         >
           {avatar ? <img src={avatar} alt="头像" /> : <MicIcon />}
-          <span className="me-avatar-badge" aria-hidden="true">📷</span>
         </button>
         <div className="me-profile-text">
-          <strong>本机用户 · 无需登录</strong>
-          <span>评分引擎已内置在软件里，不联网也能用</span>
-          <span className="me-account-note">
-            录音、镜头抓拍与报告全部保存在这台设备上
-          </span>
+          <strong>本机用户</strong>
+          <span>不用登录，也不用联网</span>
           <div className="me-avatar-links">
             <button type="button" onClick={() => setPickerOpen(true)}>
-              {avatar ? '更换头像（相册截取）' : '设置头像（相册截取）'}
+              {avatar ? '更换头像' : '从相册选头像'}
             </button>
             {avatar ? (
               <button type="button" onClick={handleAvatarRemove}>移除头像</button>
@@ -76,14 +72,9 @@ export default function MePage({
       <section className="me-card me-settings">
         <h2>软件设置</h2>
         <label className="me-setting-row">
-          <span className="me-setting-ic" aria-hidden="true">
-            📷
-          </span>
           <span className="me-setting-text">
             <strong>测试时默认开启摄像头</strong>
-            <span>
-              摄像头和麦克风一样默认参与每次测试：录音时自动拍下最多 6 段约 1 秒的小视频，用来分析眼神、手势和表情（只拍到头时不评手势），画面只在本机处理、不上传。关闭后只录音，报告里不会出现镜头表现。
-            </span>
+            <span>录音时拍下最多 6 段约 1 秒的小视频，只看眼神、手势和表情；只拍到头时不评手势。关闭后只录音。</span>
           </span>
           <input
             type="checkbox"
@@ -97,45 +88,41 @@ export default function MePage({
           />
         </label>
         <p className="me-hint">
-          如果之前拒绝过系统摄像头权限：关掉再打开这个开关，然后开始一次测试，系统会再次询问；仍不行请到 手机设置 → 应用 → SpeakLoop → 权限 里打开摄像头。
+          之前拒绝过摄像头权限？关掉再打开这个开关，下次测试会重新询问。
         </p>
       </section>
 
       <section className="me-stats">
         <div className="me-stat">
           <strong>{reportCount}</strong>
-          <span>本机已保存报告</span>
+          <span>本机报告</span>
         </div>
         <div className="me-stat">
           <strong>{latestOverall ? levelShort(latestOverall) || latestOverall : '—'}</strong>
-          <span>最近建议台阶{latestOverall ? `（${latestOverall}）` : ''}</span>
+          <span>最近一次建议台阶</span>
         </div>
       </section>
 
       <section className="me-card">
-        <h2>隐私与数据说明</h2>
+        <h2>数据说明</h2>
         <ul className="me-list">
+          <li>评分引擎就在手机里，录音只在本机分析，不上传，没有网络也能评分。</li>
           <li>
-            诊断评分引擎（Python + FastAPI）已完整内置在软件中，录音只在手机内部交给本机服务分析，不上传到任何服务器；没有网络也能正常评分。
+            录音、抓拍与报告存在本机 speakloop-account-db（
+            <code>/data/data/com.speakloop.app/app_webview/IndexedDB/</code>），示范视频存在 speakloop-library-db。
           </li>
-          <li>
-            录音 WAV、镜头抓拍 JPEG 与报告原文保存在这台设备的 IndexedDB 数据库 speakloop-account-db（应用私有目录
-            <code> /data/data/com.speakloop.app/app_webview/IndexedDB/</code>），示范视频保存在 speakloop-library-db。
-          </li>
-          <li>
-            摄像头辅助仅在本机采样并保留几张朗读瞬间，画面与视频从不出手机；本机服务只接收聚合百分比数值。
-          </li>
-          <li>本软件不需要手机号、验证码或账号密码，会话统一使用匿名编号 sess-0001，不含个人信息。</li>
+          <li>摄像头画面从不离开手机，只把几个百分比数值交给本机引擎。</li>
+          <li>不需要手机号或账号，会话编号统一匿名（sess-0001）。</li>
         </ul>
         <div className="me-quick-links">
           {onOpenStorage ? (
             <button type="button" onClick={onOpenStorage}>
-              📂 录音与镜头抓拍存在哪？打开「本机数据」查看 →
+              录音和抓拍存在哪？打开「本机数据」→
             </button>
           ) : null}
           {onOpenLibrary ? (
             <button type="button" onClick={onOpenLibrary}>
-              🎬 打开软件内「视频库」平台 →
+              打开软件内「视频库」→
             </button>
           ) : null}
         </div>

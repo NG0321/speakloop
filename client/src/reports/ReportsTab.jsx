@@ -32,7 +32,7 @@ export default function ReportsTab({
     <main className="tab-page reports-page">
       <header className="tab-head">
         <h1>诊断报告</h1>
-        <p>每一次开口，都留下可回看的记录</p>
+        <p>点开一条，回看当时的建议。</p>
       </header>
 
       {list.length === 0 ? (
@@ -40,13 +40,8 @@ export default function ReportsTab({
           <span className="empty-icon" aria-hidden="true">
             <ReportIcon />
           </span>
-          <h2>还没有诊断报告</h2>
-          <p>
-            完成一次演讲测试后，报告会自动出现在这里。
-            {loggedIn
-              ? '报告、录音和镜头抓拍会保存在这台设备上。'
-              : '登录后，报告、录音和镜头抓拍会保存到你的账号下。'}
-          </p>
+          <h2>还没有报告</h2>
+          <p>完成一次演讲测试后，报告会自动出现在这里，录音和抓拍都保存在本机。</p>
           <button type="button" className="btn btn-primary" onClick={onStartTest}>
             <MicIcon />
             去开始演讲测试
@@ -55,7 +50,7 @@ export default function ReportsTab({
       ) : (
         <>
           <section className="report-legend">
-            <h2>按建议台阶分色 · 左上角是报告时间</h2>
+            <h2>颜色 = 建议台阶</h2>
             <div className="report-legend-row">
               {Object.values(REPORT_TONES).map((tone) => (
                 <span key={tone.cls} className={`report-tone-chip ${tone.cls}`}>
@@ -66,9 +61,7 @@ export default function ReportsTab({
           </section>
 
           <p className="tab-meta">
-            {loggedIn
-              ? `本机共 ${list.length} 份报告（${persistedCount} 份已保存到本机数据库）`
-              : `本次会话共 ${list.length} 份报告（未登录，仅保存在内存中）`}
+            共 {list.length} 份{persistedCount === list.length ? ' · 全部存在本机' : ` · 已存本机 ${persistedCount} 份`}
           </p>
 
           <ul className="report-list">
@@ -86,7 +79,7 @@ export default function ReportsTab({
                   >
                     <span className="report-item-main">
                       <span className={`report-time-title ${tone.cls}`}>
-                        🕒 {formatReportTimeTitle(report.createdAt)}
+                        {formatReportTimeTitle(report.createdAt)}
                         <em>{tone.short}</em>
                       </span>
                       <strong>{items.length} 条诊断建议</strong>
@@ -104,7 +97,7 @@ export default function ReportsTab({
 
           {onOpenStorage ? (
             <button type="button" className="report-storage-link" onClick={onOpenStorage}>
-              📂 这些报告的录音和镜头抓拍保存在哪里？打开「本机数据」 →
+              这些报告的录音和抓拍在哪？打开「本机数据」→
             </button>
           ) : null}
         </>

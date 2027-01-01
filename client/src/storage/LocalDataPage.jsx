@@ -46,25 +46,25 @@ export default function LocalDataPage({
         </button>
         <div>
           <h1>本机数据</h1>
-          <p>录音、镜头抓拍与报告存在哪里</p>
+          <p>录音、抓拍和报告存在哪</p>
         </div>
       </header>
 
       <section className="ld-card ld-where">
-        <h2>📍 它们保存在这台手机里，不上传服务器</h2>
+        <h2>都在这台手机里，不上传</h2>
         <p>
-          每次测试产生的<strong>录音（WAV）</strong>、<strong>镜头抓拍（几张 JPEG 小图）</strong>、
-          <strong>聚合镜头数值</strong>和<strong>诊断报告原文</strong>，都保存在 App 的浏览器本地数据库（IndexedDB）中：
+          每次测试的<strong>录音（WAV）</strong>、<strong>抓拍小视频</strong>、<strong>镜头数值</strong>和
+          <strong>诊断报告原文</strong>，都保存在 App 的本地数据库（IndexedDB）里：
         </p>
         <ul>
           <li>
-            <code>speakloop-account-db</code>：按账号保存每份报告、录音 Blob、抓拍图片与培养方案；不同账号互不混用。
+            <code>speakloop-account-db</code>：每份报告、录音、抓拍小视频与培养方案。
           </li>
           <li>
-            <code>speakloop-library-db</code>：软件内「视频库」平台保存的示范视频（链接或本机视频文件）。
+            <code>speakloop-library-db</code>：视频库里的示范视频（链接或本机视频）。
           </li>
           <li>
-            账号头像：本机浏览器存储 <code>speakloop.avatar.v1.*</code>（仅本机，不上传）。
+            账号头像：本机浏览器存储 <code>speakloop.avatar.v1.*</code>。
           </li>
         </ul>
         <div className="ld-path">
@@ -72,8 +72,7 @@ export default function LocalDataPage({
           <code>/data/data/com.speakloop.app/app_webview/IndexedDB/</code>
         </div>
         <p className="ld-note">
-          诊断评分由软件内置的 Python 服务在这台手机上完成，录音和镜头画面都不上传到外部服务器；只有眼神、手势等聚合百分比数值会传给本机评分引擎。
-          所以这里提供软件内的直接查看入口，不用去找系统文件夹。
+          评分由内置在软件里的引擎在这台手机上完成，录音和画面都不上传，也不用去系统文件夹里翻。
         </p>
         {!loggedIn ? (
           <div className="ld-login-note">
@@ -83,7 +82,7 @@ export default function LocalDataPage({
       </section>
 
       <section className="ld-card">
-        <h2>🔗 软件内跳转</h2>
+        <h2>直接在这里打开</h2>
         <div className="ld-links">
           {onOpenReport ? (
             <button
@@ -105,7 +104,7 @@ export default function LocalDataPage({
       </section>
 
       <section className="ld-card">
-        <h2>📂 本机已保存内容</h2>
+        <h2>本机已保存</h2>
         <p className="ld-summary">
           当前可查看 {visible.length} 份报告 · {audioCount} 段本机录音 · {frameCount} 段镜头小视频
         </p>

@@ -99,11 +99,11 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   const handleSave = async () => {
     setError('');
     if (!file && !isValidVideoUrl(url)) {
-      setError('请粘贴 B 站 / 抖音 / YouTube 的分享文案或视频链接（以 http:// 或 https:// 开头），或从手机里选一个视频文件。');
+      setError('粘贴 B 站 / 抖音 / YouTube 的链接或分享文案，或者从手机里选一个视频。');
       return;
     }
     if (file && file.size > MAX_LOCAL_VIDEO_BYTES) {
-      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(file.size)}）：超过 ${MAX_VIDEO_MB}MB 的视频建议改用网页链接添加，或先剪辑短一点。`);
+      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(file.size)}）：更大的视频建议改用链接添加。`);
       return;
     }
     setBusy(true);
@@ -114,8 +114,8 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
       await load();
     } catch (err) {
       const code = err && err.message ? err.message : '';
-      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用网页链接添加，或先剪辑短一点。`);
-      else if (code === 'STORE_FAILED') setError('保存失败：这台设备的本地存储不可用或空间不足。');
+      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用链接添加。`);
+      else if (code === 'STORE_FAILED') setError('保存失败：本机存储不可用或空间不足。');
       else setError('保存失败，请检查内容后重试。');
     } finally {
       setBusy(false);
@@ -158,22 +158,22 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
         aria-expanded={open}
         onClick={handleToggle}
       >
-        <span>🎬 示范视频库{skillLabel ? ` · ${skillLabel}` : ''}</span>
+        <span>示范视频{skillLabel ? ` · ${skillLabel}` : ''}</span>
         <span className="tp-video-count">{videos.length > 0 ? `${videos.length} 个` : '待添加'}</span>
       </button>
 
       {open ? (
         <div className="tp-video-panel">
           <p className="tp-video-hint">
-            对照示范视频学习这个技能。视频库保存在这台手机上，只有你自己能看到；可以粘贴视频链接，也可以从手机里选一段视频存进来。
+            对照示范看这个技能怎么练。视频只存在这台手机上：可以粘贴链接，也可以选一段本机视频。
           </p>
 
           <div className="tp-video-links">
             <a href={bilibiliUrl} target="_blank" rel="noopener noreferrer">
-              🔍 到 B 站找示范视频
+              到 B 站找示范
             </a>
             <a href={bingUrl} target="_blank" rel="noopener noreferrer">
-              🔍 到必应找示范视频
+              到必应找示范
             </a>
           </div>
 
@@ -183,15 +183,15 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
               className="tp-video-platform-link"
               onClick={() => onOpenLibrary(skill)}
             >
-              打开软件内的「视频库」平台（可直接添加 / 播放 / 管理）→
+              打开「视频库」添加或管理 →
             </button>
           ) : null}
 
           {loading ? (
-            <p className="tp-video-meta">正在读取本地视频库…</p>
+            <p className="tp-video-meta">正在读取本机视频库…</p>
           ) : videos.length === 0 ? (
             <p className="tp-video-empty">
-              这个技能的示范视频库还是空的。点下面的「添加视频」，把你在网上找到的好示范存进来，之后可以反复对照练习。
+              这个技能还没有示范视频。点下面的「添加视频」，把找到的好示范存进来。
             </p>
           ) : (
             <ul className="tp-video-list">
@@ -282,7 +282,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
           {formOpen ? (
             <div className="tp-video-form">
               <label>
-                标题（可选）
+                标题（可不填）
                 <input
                   type="text"
                   maxLength={60}
@@ -292,7 +292,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                 />
               </label>
               <label>
-                视频链接（粘贴 B 站 / 抖音 / YouTube 链接或整段分享文案，大视频推荐）
+                粘贴视频链接或分享文案
                 <input
                   ref={urlInputRef}
                   type="text"
@@ -312,12 +312,12 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
               {url && !file ? (
                 <p className={`lib-link-preview${linkPreview ? '' : ' is-bad'} tp-video-preview`} role="status">
                   {linkPreview
-                    ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? '（可在软件内直接播放）' : '（会用浏览器打开，需要联网）'}`
-                    : '还没识别到网址：请粘贴包含 http:// 或 https:// 的完整分享文案。'}
+                    ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? ' · 可在软件内播放' : ' · 用浏览器打开'}`
+                    : '没找到网址：把含 http:// 或 https:// 的分享文案完整贴进来。'}
                 </p>
               ) : null}
               <label>
-                或从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用上面的链接添加）
+                或从手机选视频（不超过 {MAX_VIDEO_MB}MB）
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -331,7 +331,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
                     if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
                       if (fileInputRef.current) fileInputRef.current.value = '';
                       setFile(null);
-                      setError(`这个视频有 ${formatSize(chosen.size)}，超过本机 ${MAX_VIDEO_MB}MB 上限。建议把视频传到视频网站或网盘，再粘贴上面的网址添加，不占手机空间。`);
+                      setError(`这个视频有 ${formatSize(chosen.size)}，超过 ${MAX_VIDEO_MB}MB。传到视频网站或网盘后，再粘贴网址添加。`);
                       if (urlInputRef.current) urlInputRef.current.focus();
                       return;
                     }
@@ -348,7 +348,7 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
               ) : null}
               <div className="tp-video-form-actions">
                 <button type="button" className="tp-video-save" disabled={busy} onClick={handleSave}>
-                  {busy ? '正在保存…' : '保存到训练库'}
+                  {busy ? '正在保存…' : '保存'}
                 </button>
                 <button
                   type="button"

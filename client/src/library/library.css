@@ -6,11 +6,11 @@
 }
 
 .lib-intro {
-  padding: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
-  color: #ffffff;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.18);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .lib-intro h2 {
@@ -19,10 +19,10 @@
 }
 
 .lib-intro p {
-  margin: 0 0 14px;
+  margin: 10px 0 0;
   font-size: 12.5px;
-  line-height: 1.75;
-  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.65;
+  color: var(--muted);
 }
 
 .lib-intro-actions {
@@ -37,15 +37,14 @@
 }
 
 .lib-intro-actions .btn-primary {
-  background: #ffffff;
-  color: var(--brand-strong);
-  box-shadow: none;
+  background: var(--brand);
+  color: #ffffff;
 }
 
 .lib-intro-actions .btn-secondary {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.5);
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
 }
 
 .lib-text-link {
@@ -54,7 +53,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: var(--muted);
   font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -86,7 +85,7 @@
   gap: 6px;
   padding: 7px 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
   font-size: 12px;
@@ -96,7 +95,7 @@
 
 .lib-chip span {
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: 5px;
   background: #e9eef7;
   color: var(--muted);
   font-size: 11px;
@@ -347,10 +346,10 @@
   align-items: center;
   justify-content: center;
   padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;

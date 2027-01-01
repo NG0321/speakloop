@@ -76,8 +76,7 @@ function isVisualItem(item) {
 function getVisualTag(item) {
   const subSkill = item && typeof item.sub_skill === 'string' ? item.sub_skill : '';
   if (!subSkill.includes('visual')) return null;
-  const icon = /gesture|pose|hand/i.test(subSkill) ? '✋' : '👀';
-  return { icon, label: '视觉呈现建议' };
+  return { label: '镜头表现' };
 }
 
 // Reference thresholds mirror data/visual_benchmarks.json for the bar marker
@@ -253,9 +252,9 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
             );
           })}
           <p className="rp-visual-note">
-            以上百分比是本机摄像头采样得出的（采样{' '}
+            以上百分比来自本机摄像头采样（采样{' '}
             {metrics.frames_sampled === undefined ? '—' : metrics.frames_sampled} 帧，分析时长{' '}
-            {Number(metrics.duration_sec || 0).toFixed(1)} 秒）。只有这些数字会发给后端用于生成镜头建议，画面不会上传。
+            {Number(metrics.duration_sec || 0).toFixed(1)} 秒），画面不会上传。
           </p>
         </div>
       ) : null}
@@ -268,7 +267,7 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
         </div>
       ) : hasMetrics ? (
         <p className="rp-visual-ok" role="status">
-          本次镜头指标都在参考线以内，后端没有新增镜头类建议；可以对照上面的抓拍回看自己的眼神和手势。
+          本次镜头指标都在参考线以内，没有新增镜头建议；可以对照上面的抓拍回看眼神和手势。
         </p>
       ) : null}
     </section>
@@ -483,7 +482,7 @@ function OisCard({ item, onReplay }) {
           <span className="rp-time">{formatTimeRange(item.time_range)}</span>
           {visualTag ? (
             <span className="rp-visual-tag" aria-label={visualTag.label}>
-              {visualTag.icon} {visualTag.label}
+              {visualTag.label}
             </span>
           ) : null}
         </div>
@@ -621,10 +620,10 @@ export default function ReportPage({
           <h1>诊断报告</h1>
           {createdAt ? (
             <span className={`rp-time-title ${tone.cls}`}>
-              🕒 {formatReportTimeFull(createdAt)}<em>{tone.short}</em>
+              {formatReportTimeFull(createdAt)}<em>{tone.short}</em>
             </span>
           ) : (
-            <p>逐条可回源的 OIS 反馈</p>
+            <p>每条建议都能回听原声。</p>
           )}
         </div>
       </header>
@@ -635,20 +634,16 @@ export default function ReportPage({
 
       {!isDemo && !savedToAccount ? (
         <div className="rp-save-note" role="note">
-          <span>
-            {loggedIn
-              ? '这份报告还没有保存到你的账号。'
-              : '当前未登录：这份报告和录音只保存在内存中，关闭应用后会丢失。登录后可把录音、镜头抓拍和报告保存到本人账号。'}
-          </span>
+          <span>这份报告还没有保存到本机。</span>
         </div>
       ) : null}
       {!isDemo && savedToAccount ? (
-        <p className="rp-save-ok">已保存到本机（录音、镜头抓拍与报告都保存在这台设备）</p>
+        <p className="rp-save-ok">已保存在本机 · 录音和抓拍都在这台设备上</p>
       ) : null}
 
       {!isDemo && onOpenStorage ? (
         <button type="button" className="rp-storage-link" onClick={onOpenStorage}>
-          📂 这份报告的录音与镜头抓拍保存在本机哪里？打开「本机数据」 →
+          这份报告的录音和抓拍存在哪？打开「本机数据」→
         </button>
       ) : null}
 
@@ -696,7 +691,7 @@ export default function ReportPage({
             className="rp-link"
             onClick={() => setShowTranscript((value) => !value)}
           >
-            {showTranscript ? '收起逐字稿' : '查看逐字稿（transcript.full_text）'}
+            {showTranscript ? '收起逐字稿' : '查看逐字稿'}
           </button>
           {showTranscript ? <p className="rp-transcript-text">{transcript.full_text}</p> : null}
         </section>
@@ -783,17 +778,19 @@ export default function ReportPage({
         <p className="rp-replay-note" role="status">{replayMessage}</p>
       ) : null}
 
-      <details className="rp-json">
-        <summary>查看后端原始 JSON（调试）</summary>
-        <pre className="rp-json-pre">{JSON.stringify(data, null, 2)}</pre>
-      </details>
+      {import.meta.env.DEV ? (
+        <details className="rp-json">
+          <summary>查看原始 JSON（调试）</summary>
+          <pre className="rp-json-pre">{JSON.stringify(data, null, 2)}</pre>
+        </details>
+      ) : null}
 
       <p className="rp-hint">
-        卡片按后端返回顺序展示；OIS 三段与 evidence_ref 均为只读，页面不改写任何诊断文本。
+        卡片按返回顺序展示，内容只读。
         {audioUrl
-          ? '「重听此处」从对应秒数播放你刚才的本地录音，音频不会上传。'
+          ? '「重听此处」从对应秒数播放你刚才的本地录音。'
           : isDemo
-            ? '当前为演示数据，没有真实录音；「重听此处」只显示秒数定位提示。'
+            ? '演示数据没有真实录音。'
             : '本次没有可回放的本地录音。'}
       </p>
     </main>

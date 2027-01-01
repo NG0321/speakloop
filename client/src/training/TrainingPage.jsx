@@ -96,27 +96,19 @@ function DrillCard({
         <p className="tp-focus">{drill.focus_description}</p>
       ) : null}
       <p className="tp-criteria">通过标准：{drill.pass_criteria}</p>
-      <p className="tp-ref">
-        单元编号 <code>{drill.id}</code>（提交路径参数）
-      </p>
       {isDemo ? (
-        <p className="tp-meta">演示模式不发起真实录音测评；请从底部「专业培训」进入真实训练。</p>
+        <p className="tp-meta">演示数据不发起真实录音。</p>
       ) : (
-        <>
-          <div className="tp-buttons">
-            <button
-              type="button"
-              className="tp-auto-btn"
-              disabled={busy}
-              onClick={() => onStartPractice && onStartPractice(drill)}
-            >
-              开始练习录音（看稿跟读）
-            </button>
-          </div>
-          <p className="tp-meta">
-            点开后会进入专属练习页：先看并复制稿子，再边看边读；录完由系统用大白话分颜色告诉你好在哪、下一步练什么。
-          </p>
-        </>
+        <div className="tp-buttons">
+          <button
+            type="button"
+            className="tp-auto-btn"
+            disabled={busy}
+            onClick={() => onStartPractice && onStartPractice(drill)}
+          >
+            开始看稿练习
+          </button>
+        </div>
       )}
       {!isDemo && import.meta.env.DEV ? (
         <details className="tp-dev-only">
@@ -262,7 +254,7 @@ export default function TrainingPage({
     <main className="tp-page">
       <header className="tp-header">
         <h1>专业培训</h1>
-        <p>微练习 · 掌握进度 · 今日训练计划</p>
+        <p>今天练什么、练到哪了。</p>
       </header>
 
       {isDemo ? (
@@ -280,7 +272,7 @@ export default function TrainingPage({
           <>
             <p className="tp-reason">{today.reason}</p>
             <p className="tp-metric">
-              今日微练习 <strong>{todayDrills.length}</strong> 个（契约 2—3 个）
+              今日微练习 <strong>{todayDrills.length}</strong> 个
             </p>
             {todayDrills.length === 0 ? (
               <p className="tp-empty">今日没有安排微练习。</p>
@@ -321,7 +313,7 @@ export default function TrainingPage({
                 </p>
               </div>
             ) : (
-              <p className="tp-empty">本次未安排进阶任务（integration_task 为 null）。</p>
+              <p className="tp-empty">今天没有安排进阶任务。</p>
             )}
           </>
         ) : (
@@ -333,21 +325,16 @@ export default function TrainingPage({
       <section className="tp-card">
         <h2>掌握矩阵</h2>
         {onRefresh ? (
-          <>
-            <div className="tp-buttons">
-              <button
-                type="button"
-                className="tp-secondary"
-                disabled={refreshing}
-                onClick={handleRefresh}
-              >
-                {refreshing ? '正在刷新…' : '刷新训练的技能'}
-              </button>
-            </div>
-            <p className="tp-refresh-desc">
-              每次练完一项后，系统会根据「是否合格」更新你的技能掌握情况；如果觉得上面的内容没跟着变，点这里手动重新读取你现在要培训的技能和进度。
-            </p>
-          </>
+          <div className="tp-buttons">
+            <button
+              type="button"
+              className="tp-secondary"
+              disabled={refreshing}
+              onClick={handleRefresh}
+            >
+              {refreshing ? '正在刷新…' : '刷新训练的技能'}
+            </button>
+          </div>
         ) : null}
         {skills.length === 0 ? (
           <p className="tp-empty">还没有技能记录：完成一次演讲测试或练一练下面的训练项，这里就会出现你的掌握情况。</p>
@@ -378,8 +365,7 @@ export default function TrainingPage({
           </div>
         )}
         <p className="tp-legend">
-          格子颜色由系统返回的状态决定：已掌握、需要复习、正在练、还没开始练。分数只做展示、不在这里计算；
-          点「刷新训练的技能」后，会同时显示本次刷新和上一次读到的分数，方便你对比有没有进步。
+          格子颜色由系统返回的状态决定：已掌握、需要复习、正在练、还没开始练。分数只做展示；点「刷新训练的技能」后会同时显示上一次读到的分数。
         </p>
       </section>
 
@@ -411,8 +397,7 @@ export default function TrainingPage({
         <p className="tp-legend">
           {LEVEL_EXPLAINER}
           <br />
-          点「开始练习录音（看稿跟读）」会打开专属练习页：可以复制或改写稿子、边看边读；录完自动分析这一项，用大白话分颜色讲清夸奖与下一步，并更新上面的掌握情况。
-          带「为你推荐」的训练项，是根据你最近的问题和掌握情况挑出来的。
+          点「开始看稿练习」进入练习页：可以复制或改写稿子、边看边读，录完自动判断是否过关并更新上面的掌握情况。
         </p>
       </section>
     </main>

@@ -1,27 +1,28 @@
 /* Global design tokens, app shell, bottom tab bar and shared UI primitives. */
 
 :root {
-  --bg: #f3f6fb;
+  --bg: #f4f3ef;
   --surface: #ffffff;
-  --surface-2: #f8fafd;
-  --ink: #111c2e;
-  --muted: #64748b;
-  --line: #e3e9f2;
+  --surface-2: #faf9f6;
+  --ink: #17191d;
+  --muted: #6b7079;
+  --line: #e3e1da;
+  --line-strong: #cfccc3;
   --brand: #2563eb;
   --brand-strong: #1d4ed8;
-  --brand-soft: #eaf1ff;
-  --green: #16a34a;
-  --green-soft: #e9f7ee;
-  --amber: #d97706;
-  --amber-soft: #fff5e5;
-  --red: #dc2626;
-  --red-soft: #fdecec;
-  --radius-lg: 20px;
-  --radius: 16px;
-  --radius-sm: 12px;
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
-  --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-  --tabbar-h: 62px;
+  --brand-soft: #e9effc;
+  --green: #1a7f4b;
+  --green-soft: #e7f3ec;
+  --amber: #b45309;
+  --amber-soft: #fbf0e2;
+  --red: #c02a2a;
+  --red-soft: #faeaea;
+  --radius-lg: 14px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: none;
+  --shadow: none;
+  --tabbar-h: 60px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
@@ -111,12 +112,9 @@ button:disabled {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: 6px 8px calc(6px + var(--safe-bottom));
-  background: rgba(255, 255, 255, 0.97);
+  padding: 5px 6px calc(5px + var(--safe-bottom));
+  background: var(--surface);
   border-top: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06);
 }
 
 .tabbar-item {
@@ -126,11 +124,11 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 4px 2px;
+  gap: 1px;
+  padding: 5px 2px 3px;
   border: none;
   background: transparent;
-  color: #8a97a8;
+  color: #8b9099;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.2;
@@ -138,7 +136,7 @@ button:disabled {
 }
 
 .tabbar-item.is-active {
-  color: var(--brand);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -146,19 +144,18 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 28px;
-  border-radius: 10px;
-  transition: background 0.15s ease;
+  width: 38px;
+  height: 27px;
+  border-radius: 7px;
 }
 
 .tabbar-item.is-active .tabbar-icon {
-  background: var(--brand-soft);
+  background: transparent;
 }
 
 .tabbar-icon svg {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
 }
 
 /* ---------- Shared buttons ---------- */
@@ -170,7 +167,7 @@ button:disabled {
   gap: 8px;
   min-height: 48px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: var(--brand);
   color: #ffffff;
@@ -178,28 +175,26 @@ button:disabled {
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+  transition: opacity 0.15s ease, background 0.15s ease;
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.985);
+  opacity: 0.86;
 }
 
 .btn:disabled {
   opacity: 0.5;
-  box-shadow: none;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  background: var(--brand);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
 }
 
 .btn-secondary {
-  background: #ffffff;
-  color: var(--brand);
-  border-color: #cddcff;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
 }
 
 .btn-ghost {
@@ -209,9 +204,9 @@ button:disabled {
 }
 
 .btn-danger {
-  background: #fff5f5;
-  color: #dc2626;
-  border-color: #fecaca;
+  background: var(--surface);
+  color: var(--red);
+  border-color: #ecc4c4;
 }
 
 .btn svg {
@@ -231,7 +226,7 @@ button:disabled {
   min-height: 38px;
   padding: 0 14px;
   font-size: 13px;
-  border-radius: 11px;
+  border-radius: 8px;
 }
 
 .btn-block {
@@ -239,9 +234,9 @@ button:disabled {
 }
 
 .btn-hero {
-  min-height: 56px;
-  font-size: 17px;
-  border-radius: 16px;
+  min-height: 54px;
+  font-size: 16px;
+  border-radius: 12px;
 }
 
 .btn svg {
@@ -379,18 +374,34 @@ button:disabled {
   transform: translateX(-50%);
   z-index: 60;
   margin: 0;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: #1f2937;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #1b1f27;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 12.5px;
   max-width: 88%;
   text-align: center;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
 }
 
 .tab-toast.is-error {
-  background: #b91c1c;
+  background: #9b2424;
+}
+
+/* ---- Exit hint on the home page (first back press) ---- */
+.exit-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: #1b1f27;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  animation: fadeIn 0.16s ease;
 }
 
 /* ---------- Reports tab ---------- */
@@ -427,15 +438,16 @@ button:disabled {
 }
 
 .report-legend h2 {
-  margin: 0 0 9px;
-  font-size: 13px;
-  color: var(--ink);
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .report-legend-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 
 .report-tone-chip,
@@ -443,9 +455,9 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 10px;
-  border: 1.5px solid currentColor;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
   font-weight: 700;
   font-size: 11.5px;
 }
@@ -517,12 +529,12 @@ button:disabled {
   margin-top: 12px;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #cddcff;
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--brand-soft);
-  color: var(--brand-strong);
+  background: transparent;
+  color: var(--muted);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
 }
 
@@ -534,9 +546,8 @@ button:disabled {
   gap: 14px;
   padding: 18px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  background: var(--ink);
   color: #ffffff;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
 }
 
 .me-avatar {
@@ -570,18 +581,17 @@ button:disabled {
 }
 
 .me-quick-links button {
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #cddcff;
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--brand-soft);
-  color: var(--brand-strong);
-  font-size: 12.5px;
-  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
   white-space: normal;
   text-align: left;
   overflow-wrap: anywhere;
-  text-align: left;
 }
 
 .me-profile-text {
@@ -704,25 +714,24 @@ code {
   max-width: min(520px, 100vw);
   min-width: 0;
   box-sizing: border-box;
-  background: #ffffff;
-  border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(20px + var(--safe-bottom));
-  box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.2);
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  padding: 20px 18px calc(18px + var(--safe-bottom));
   animation: slideUp 0.22s ease;
   overflow-wrap: anywhere;
 }
 
 .sheet h3 {
-  margin: 0 0 8px;
-  font-size: 18px;
+  margin: 0 0 14px;
+  font-size: 17px;
   font-weight: 800;
 }
 
 .sheet p {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 13px;
   color: var(--muted);
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 .sheet-actions {
@@ -887,7 +896,7 @@ code {
   top: 5px;
   right: 5px;
   padding: 2px 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: rgba(15, 23, 42, 0.72);
   color: #f8fafc;
   font-size: 10px;
@@ -896,20 +905,16 @@ code {
   letter-spacing: 0.02em;
 }
 
-/* ---- Consent sheet: camera framing question ---- */
-.sheet-framing {
-  margin: 4px 0 12px;
-  padding: 10px 11px;
-  border-radius: 12px;
-  background: #f3f7ff;
-  border: 1px solid #d6e4fb;
+/* ---- Consent sheet: two visual choices ---- */
+.sheet-block {
+  margin: 0 0 14px;
 }
 
-.sheet-framing-title {
-  margin: 0 0 7px;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #1e293b;
+.sheet .sheet-block-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .framing-options {
@@ -921,43 +926,90 @@ code {
 .framing-option {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 3px;
-  padding: 9px 10px;
-  border-radius: 11px;
-  border: 1.5px solid #d5deea;
-  background: #ffffff;
-  text-align: left;
+  padding: 10px 8px 9px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  text-align: center;
   cursor: pointer;
 }
 
 .framing-option strong {
-  font-size: 13px;
-  color: #0f172a;
+  font-size: 13.5px;
+  color: var(--ink);
 }
 
-.framing-option span {
+.framing-option > span:last-child {
   font-size: 11px;
-  line-height: 1.45;
-  color: #64748b;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.framing-figure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 54px;
+  margin-bottom: 2px;
+  color: #9aa0a8;
+}
+
+.framing-figure svg {
+  width: 46px;
+  height: 50px;
 }
 
 .framing-option.is-active {
   border-color: var(--brand);
-  background: #eaf2ff;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  background: var(--brand-soft);
+}
+
+.framing-option.is-active .framing-figure {
+  color: var(--brand);
 }
 
 .framing-option.is-active strong {
-  color: #1d4ed8;
+  color: var(--brand-strong);
 }
 
-.framing-option.is-active span {
-  color: #334155;
+.sheet-choice-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.sheet-framing-note {
-  margin: 8px 0 0;
-  font-size: 11.5px;
+.sheet-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+}
+
+.sheet-choice:first-child {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.sheet-choice strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.sheet-choice span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sheet .sheet-note {
+  margin: 0 0 12px;
+  font-size: 12px;
   line-height: 1.55;
-  color: #475569;
+  color: var(--muted);
 }

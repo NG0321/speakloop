@@ -189,9 +189,18 @@ export default function App() {
 
   // ---- In-app navigation stack (pushed into browser history so the Android
   // hardware back button walks back through pages instead of exiting the app).
-  const { route, navigate, back } = useNavStack(ROOT_ROUTE);
+  const { stack, route, navigate, back } = useNavStack(ROOT_ROUTE);
   const routeRef = useRef(route);
   routeRef.current = route;
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
+  // Incremented whenever the home tab is re-entered from another page so the
+  // home page remounts fresh (as if it appeared for the first time).
+  const [homeKey, setHomeKey] = useState(0);
+  // Bottom toast shown on the home page after the first back press.
+  const [exitHint, setExitHint] = useState(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   // P1 optional camera-assisted analysis. Switch defaults to OFF; failures
   // degrade to a readable hint and never block the audio recording flow.
@@ -231,6 +240,75 @@ export default function App() {
   const pendingVisualRef = useRef(null);
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
+
+  // ---- Hardware back: driven by the in-app navigation stack, not by the raw
+  // WebView history. MainActivity forwards every back press to this function:
+  //   "back" -> leave the current page (one step back in the stack),
+  //   "hint" -> on the 演讲测试 home page: show "再按一次退出软件",
+  //   "exit" -> second quick press on the home page: close the app.
+  useEffect(() => {
+    const state = { armedAt: 0, timer: null };
+    const onBackPressed = () => {
+      const current = routeRef.current || {};
+      const atHome = current.name === 'record' && !current.consent;
+      if (!atHome) {
+        if (stackRef.current && stackRef.current.length > 1) return 'back';
+        // A detail page with no history behind it can only happen on a stale
+        // entry; fall back to the same double-press guard instead of exiting.
+      }
+      const now = Date.now();
+      if (state.armedAt && now - state.armedAt <= 2000) {
+        state.armedAt = 0;
+        if (state.timer) window.clearTimeout(state.timer);
+        state.timer = null;
+        setExitHint(false);
+        return 'exit';
+      }
+      state.armedAt = now;
+      setExitHint(true);
+      if (state.timer) window.clearTimeout(state.timer);
+      state.timer = window.setTimeout(() => {
+        state.timer = null;
+        state.armedAt = 0;
+        setExitHint(false);
+      }, 2000);
+      return 'hint';
+    };
+    window.__speakloopBackPressed = onBackPressed;
+    return () => {
+      if (window.__speakloopBackPressed === onBackPressed) delete window.__speakloopBackPressed;
+      if (state.timer) window.clearTimeout(state.timer);
+    };
+  }, []);
+
+  // ---- Coming back to the home tab from any other page refreshes it.
+  // Resets the form to its first-open defaults (the reference script text is
+  // kept so an in-progress draft is never lost) and remounts RecordPage.
+  const prevRouteNameRef = useRef(route.name);
+  useEffect(() => {
+    const previousName = prevRouteNameRef.current;
+    prevRouteNameRef.current = route.name;
+    if (route.name !== 'record' || previousName === 'record') return;
+    const activePhase = phaseRef.current;
+    if (activePhase === 'recording' || activePhase === 'requesting' || activePhase === 'uploading') {
+      return;
+    }
+    setPhase('idle');
+    setMessage('');
+    setPaused(false);
+    setElapsedSec(0);
+    setPendingBlob(null);
+    pendingVisualRef.current = null;
+    setScenarioParams({ ...DEFAULT_SCENARIO_PARAMS });
+    setAnxietyBefore(3);
+    setLimitPickedByUser(false);
+    setHomeKey((key) => key + 1);
+    try {
+      window.scrollTo(0, 0);
+    } catch (_) {
+      /* scroll unavailable */
+    }
+  }, [route]);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -928,6 +1006,7 @@ export default function App() {
       <div className="app-content">
         {route.name === 'record' ? (
           <RecordPage
+            key={homeKey}
             referenceText={referenceText}
             onReferenceChange={setReferenceText}
             anxietyBefore={anxietyBefore}
@@ -1006,7 +1085,7 @@ export default function App() {
             <main className="tab-page">
               <header className="tab-head">
                 <h1>专业培训</h1>
-                <p>微练习 · 掌握进度 · 今日训练计划</p>
+                <p>今天练什么、练到哪了。</p>
               </header>
               {trainingLoading ? (
                 <div className="state-card" role="status">
@@ -1123,6 +1202,12 @@ export default function App() {
       </div>
 
       {showTabBar ? <TabBar active={route.name} onChange={goTab} /> : null}
+
+      {exitHint ? (
+        <div className="exit-toast" role="status" aria-live="polite">
+          再按一次退出软件
+        </div>
+      ) : null}
     </div>
   );
 }

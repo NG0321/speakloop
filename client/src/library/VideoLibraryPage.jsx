@@ -103,11 +103,11 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   const handleSave = async () => {
     setError('');
     if (!form.file && !isValidVideoUrl(form.url)) {
-      setError('请粘贴 B 站 / 抖音 / YouTube 的分享文案或视频链接（以 http:// 或 https:// 开头），也可以从手机里选一个视频文件。');
+      setError('粘贴 B 站 / 抖音 / YouTube 的链接或分享文案，或者从手机里选一个视频。');
       return;
     }
     if (form.file && form.file.size > MAX_LOCAL_VIDEO_BYTES) {
-      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(form.file.size)}）：超过 ${MAX_VIDEO_MB}MB 的视频建议改用网页链接添加，或先剪辑短一点。`);
+      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(form.file.size)}）：更大的视频建议改用链接添加。`);
       return;
     }
     setBusy(true);
@@ -124,8 +124,8 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       await load();
     } catch (err) {
       const code = err && err.message ? err.message : '';
-      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用网页链接添加，或先剪辑短一点。`);
-      else if (code === 'STORE_FAILED') setError('保存失败：这台设备的本地存储不可用或空间不足。');
+      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用链接添加。`);
+      else if (code === 'STORE_FAILED') setError('保存失败：本机存储不可用或空间不足。');
       else setError('保存失败，请检查内容后重试。');
     } finally {
       setBusy(false);
@@ -165,31 +165,28 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   return (
     <main className="tab-page lib-page">
       <header className="tab-head">
-        <h1>示范视频库</h1>
-        <p>软件里的视频平台 · 添加、播放、管理都在本机完成</p>
+        <h1>视频库</h1>
+        <p>把好示范存进来，随时对照练习。</p>
       </header>
 
       <section className="lib-intro">
-        <h2>🎬 你自己的示范视频平台</h2>
-        <p>
-          想给某个技能加示范视频，直接点下面的「＋ 添加视频」：可以粘贴 B 站、抖音、YouTube 的分享文案或链接（只保存网址和视频编号，不占手机空间，播放时需联网），也可以从手机里选一段视频存进来（单个不超过 {MAX_VIDEO_MB}MB，更大的视频建议改用网址）。
-          视频按技能分类保存，随时打开对照练习，不需要离开软件、也不会上传到服务器。
-        </p>
         <div className="lib-intro-actions">
           <button type="button" className="btn btn-primary" onClick={openForm}>＋ 添加视频</button>
           {onGoTraining ? (
             <button type="button" className="btn btn-secondary" onClick={onGoTraining}>去专业培训</button>
           ) : null}
         </div>
+        <p>
+          粘贴 B 站、抖音、YouTube 的分享文案，只保存链接和编号，不占手机空间；也可以选一段本机视频，单个不超过 {MAX_VIDEO_MB}MB，更大的建议用链接。
+        </p>
         {onOpenStorage ? (
           <button type="button" className="lib-text-link" onClick={onOpenStorage}>
-            视频存在哪里？查看本机数据说明与入口 →
+            视频存在哪？看本机数据说明 →
           </button>
         ) : null}
       </section>
 
       <section className="lib-filter">
-        <h2>按技能分类</h2>
         <div className="lib-chips" role="group" aria-label="按技能筛选">
           <button
             type="button"
@@ -209,18 +206,18 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             </button>
           ))}
         </div>
-        <p className="lib-filter-note">
-          {filter === 'all'
-            ? '显示全部技能的示范视频；点上面的技能编号可以只看某一个技能。'
-            : `${filter} · ${skillPlainName(filter) || '技能示范视频'}`}
-        </p>
+        {filter !== 'all' ? (
+          <p className="lib-filter-note">
+            {filter} · {skillPlainName(filter) || '技能示范视频'}
+          </p>
+        ) : null}
       </section>
 
       {formOpen ? (
         <section className="lib-form">
-          <h2>＋ 添加视频到平台</h2>
+          <h2>添加视频</h2>
           <label>
-            标题（可选）
+            标题（可不填）
             <input
               type="text"
               maxLength={60}
@@ -241,7 +238,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             </select>
           </label>
           <label>
-            备注（可选，写一句这个视频好在哪）
+            备注（可不填，写一句好在哪）
             <input
               type="text"
               maxLength={100}
@@ -250,12 +247,12 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
             />
           </label>
           <label>
-            方式一：粘贴视频链接或整段分享文案（B 站 / 抖音 / YouTube；大视频推荐）
+            粘贴视频链接或分享文案（B 站 / 抖音 / YouTube）
             <input
               ref={urlInputRef}
               type="text"
               inputMode="url"
-              placeholder="例如：【标题】 https://b23.tv/xxxx 或 https://www.bilibili.com/video/BV..."
+              placeholder="例如：【标题】 https://b23.tv/xxxx"
               value={form.url}
               onChange={(event) => setForm((prev) => ({ ...prev, url: event.target.value, file: event.target.value ? null : prev.file }))}
             />
@@ -263,12 +260,12 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
           {form.url && !form.file ? (
             <p className={`lib-link-preview${linkPreview ? '' : ' is-bad'}`} role="status">
               {linkPreview
-                ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? '（保存后可在软件内直接播放）' : '（保存后点播放会用浏览器打开，需要联网）'}`
-                : '还没识别到网址：请把整段分享文案粘贴进来，确保里面有 http:// 或 https:// 开头的链接。'}
+                ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? ' · 可在软件内播放' : ' · 播放时用浏览器打开'}`
+                : '没找到网址：把整段分享文案贴进来，里面要有 http:// 或 https:// 开头的链接。'}
             </p>
           ) : null}
           <label>
-            方式二：从手机里选一个视频（保存在本机，单个不超过 {MAX_VIDEO_MB}MB；更大的视频建议用方式一加网址）
+            或从手机选一个视频（不超过 {MAX_VIDEO_MB}MB）
             <input
               ref={fileInputRef}
               type="file"
@@ -282,7 +279,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
                 if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
                   if (fileInputRef.current) fileInputRef.current.value = '';
                   setForm((prev) => ({ ...prev, file: null }));
-                  setError(`这个视频有 ${formatSize(chosen.size)}，超过本机 ${MAX_VIDEO_MB}MB 上限。建议把视频传到视频网站或网盘，再在「方式一」粘贴网址添加，不占手机空间。`);
+                  setError(`这个视频有 ${formatSize(chosen.size)}，超过 ${MAX_VIDEO_MB}MB。把它传到视频网站或网盘，再在上面粘贴网址添加。`);
                   if (urlInputRef.current) urlInputRef.current.focus();
                   return;
                 }
@@ -305,7 +302,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
 
       <div className="lib-list-head">
         <h2>{filter === 'all' ? '全部视频' : `${filter} 的视频`}（{shown.length}）</h2>
-        <a href={bilibiliUrl} target="_blank" rel="noopener noreferrer">🔍 上网找同类示范</a>
+        <a href={bilibiliUrl} target="_blank" rel="noopener noreferrer">去 B 站找示范</a>
       </div>
 
       {loading ? (
@@ -313,7 +310,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       ) : shown.length === 0 ? (
         <section className="empty-card">
           <h2>这一类还没有视频</h2>
-          <p>点上面的「＋ 添加视频」，把找到的好示范直接加到软件里，之后可以反复对照练习。</p>
+          <p>点「＋ 添加视频」，把找到的好示范存进来，之后可以反复对照。</p>
           <button type="button" className="btn btn-primary" onClick={openForm}>＋ 添加视频</button>
         </section>
       ) : (
@@ -336,8 +333,8 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
               <p className="lib-meta">
                 {formatDate(video.createdAt)}
                 {video.kind === 'file'
-                  ? (video.size ? ` · ${formatSize(video.size)} · 已保存在本机` : ' · 已保存在本机')
-                  : ' · 只保存链接，不占手机空间；播放需联网'}
+                  ? (video.size ? ` · ${formatSize(video.size)} · 存在本机` : ' · 存在本机')
+                  : ' · 只存链接，播放需联网'}
               </p>
               <div className="lib-video-actions">
                 {video.kind === 'link' ? (
@@ -380,7 +377,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
                     />
                   </div>
                   <p className="lib-embed-note">
-                    软件内嵌播放（{link.platformLabel}）需要联网；如果画面没有加载，点「在浏览器打开」。
+                    内嵌播放需要联网；打不开就点「在浏览器打开」。
                   </p>
                 </>
               ) : null}

@@ -86,8 +86,8 @@
 }
 
 .ld-where {
-  border-color: #cddcff;
-  background: linear-gradient(180deg, #f6f9ff 0%, #ffffff 52%);
+  border-color: var(--line);
+  background: var(--surface);
 }
 
 .ld-path {

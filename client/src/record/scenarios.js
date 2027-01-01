@@ -8,7 +8,6 @@
 export const SCENARIO_PRESETS = Object.freeze([
   Object.freeze({
     id: 'interview',
-    icon: '💼',
     title: '求职面试',
     desc: '1 位面试官 · 限时作答 · 有追问压力',
     params: Object.freeze({
@@ -21,7 +20,6 @@ export const SCENARIO_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'oral_exam',
-    icon: '🎓',
     title: '大学英语口语考试',
     desc: '2 位考官 · 限时 90 秒 · 安静考场',
     params: Object.freeze({
@@ -34,7 +32,6 @@ export const SCENARIO_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'contest',
-    icon: '🏆',
     title: '竞赛演讲',
     desc: '200 位观众 · 现场略嘈杂 · 赛后问答',
     params: Object.freeze({
@@ -47,7 +44,6 @@ export const SCENARIO_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'report',
-    icon: '📊',
     title: '做报告 / 汇报',
     desc: '约 30 位听众 · 可能被打断 · 现场提问',
     params: Object.freeze({

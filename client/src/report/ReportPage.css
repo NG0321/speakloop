@@ -1,9 +1,9 @@
 /* Report page styles. All selectors are rp- prefixed and scoped to .rp-page. */
 
 .rp-page {
-  --rp-ink: #111c2e;
-  --rp-muted: #64748b;
-  --rp-line: #e3e9f2;
+  --rp-ink: #17191d;
+  --rp-muted: #6b7079;
+  --rp-line: #e3e1da;
   --rp-brand: #2563eb;
   width: 100%;
   max-width: 520px;
@@ -35,12 +35,11 @@
   gap: 2px;
   padding: 8px 12px 8px 8px;
   border: 1px solid var(--rp-line);
-  border-radius: 12px;
+  border-radius: 8px;
   background: #ffffff;
-  color: var(--rp-brand);
+  color: var(--rp-ink);
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
   flex: none;
 }
 
@@ -172,8 +171,7 @@
   padding: 16px;
   background: #ffffff;
   border: 1px solid var(--rp-line);
-  border-radius: 18px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  border-radius: 12px;
 }
 
 .rp-overview-item {
@@ -200,7 +198,7 @@
   padding: 12px 14px;
   background: #ffffff;
   border: 1px dashed #c9d5e5;
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .rp-link {
@@ -238,8 +236,7 @@
   background: #ffffff;
   border: 1px solid var(--rp-line);
   border-left: 4px solid #cbd5e1;
-  border-radius: 18px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -248,17 +245,17 @@
 /* Left colour bar = severity: red high / orange medium / green low. */
 .rp-card-sev-high {
   border-left-color: #dc2626;
-  background: linear-gradient(180deg, #fff7f7 0%, #ffffff 58px);
+  background: #fffbfb;
 }
 
 .rp-card-sev-medium {
   border-left-color: #d97706;
-  background: linear-gradient(180deg, #fffaf0 0%, #ffffff 58px);
+  background: #fffcf6;
 }
 
 .rp-card-sev-low {
   border-left-color: #16a34a;
-  background: linear-gradient(180deg, #f6fef9 0%, #ffffff 58px);
+  background: #f9fdfb;
 }
 
 .rp-card-head {
@@ -450,8 +447,7 @@
   padding: 28px 20px;
   background: #ffffff;
   border: 1px solid var(--rp-line);
-  border-radius: 16px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-radius: 12px;
   text-align: center;
 }
 
@@ -497,8 +493,7 @@
   padding: 16px;
   background: #ffffff;
   border: 1px solid var(--rp-line);
-  border-radius: 18px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -651,8 +646,7 @@
   padding: 16px;
   background: #ffffff;
   border: 1px solid var(--rp-line);
-  border-radius: 18px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -787,10 +781,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: 18px;
+  border-radius: 12px;
   border: 1px solid var(--rp-line);
   background: #ffffff;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
 .rp-visual .rp-section-title {
@@ -998,8 +991,8 @@
 .rp-metric-fill {
   display: block;
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #60a5fa, #2563eb);
+  border-radius: 4px;
+  background: var(--rp-brand);
 }
 
 .rp-metric-line {

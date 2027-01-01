@@ -159,19 +159,29 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // Hardware back first walks the in-app navigation stack (the React app
-    // pushes a browser history entry for every page). Only when there is no
-    // in-app history left does it fall back to the default exit behaviour.
+    // The web app owns the whole back behaviour: it answers
+    //   "back" -> walk one page back in its own navigation stack,
+    //   "hint" -> we are on the 演讲测试 home page: the in-page toast
+    //             "再按一次退出软件" is showing, keep the app open,
+    //   "exit" -> a quick second press on the home page: finish the app.
     @Override
     public void onBackPressed() {
         if (bridge != null) {
             WebView webView = bridge.getWebView();
-            if (webView != null && webView.canGoBack()) {
-                webView.goBack();
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "(window.__speakloopBackPressed && window.__speakloopBackPressed()) || 'exit'",
+                        value -> {
+                            if (value == null || value.isEmpty() || value.contains("exit")) {
+                                finish();
+                            } else if (value.contains("back")) {
+                                webView.goBack();
+                            }
+                        });
                 return;
             }
         }
-        super.onBackPressed();
+        finish();
     }
 
     // Ask for microphone and camera once at launch. Both are optional for the
