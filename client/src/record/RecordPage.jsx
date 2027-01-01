@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import VisualPanel from '../visual/VisualPanel.jsx';
 import { MicIcon } from '../components/icons.jsx';
 import { DURATION_OPTIONS, countWords, estimateSpeechSeconds } from './duration.js';
+import { SCENARIO_PRESETS, matchPreset, scenarioSummary } from './scenarios.js';
 
 /**
  * 演讲测试首页：参考稿 + 紧张自评 + 场景参数 + 摄像头辅助 + 录音状态。
@@ -40,6 +41,8 @@ export default function RecordPage({
   onAnxietyChange,
   scenarioParams,
   onScenarioChange,
+  onScenarioPreset,
+  onOpenSettings,
   visual,
   limitSec,
   recommendedLimitSec,
@@ -64,6 +67,10 @@ export default function RecordPage({
 }) {
   const textareaRef = useRef(null);
   const [refError, setRefError] = useState(false);
+  // Clicking the 「自定义」 card switches the highlight to custom without
+  // touching the five contract values; choosing a preset clears it.
+  const [forceCustom, setForceCustom] = useState(false);
+  const activePreset = forceCustom ? 'custom' : matchPreset(scenarioParams);
   const wordCount = countWords(referenceText);
   const estimateSec = estimateSpeechSeconds(referenceText);
   const recommendedSec = recommendedLimitSec || DURATION_OPTIONS[0];
@@ -303,65 +310,175 @@ export default function RecordPage({
             ) : null}
           </section>
 
-          <details className="rec-details">
-            <summary>更多设置（场景参数 · 摄像头辅助分析）</summary>
-            <div className="rec-details-body">
+          <section className="rec-card rec-scene">
+            <div className="rec-card-head">
+              <h2>演讲场景模拟</h2>
+              <span className="rec-optional">按真实场合评估</span>
+            </div>
+            <p className="rec-hint">
+              选一个最接近你真实上台的场合，系统会按这个场合的限时、观众人数、环境噪声和提问压力来评估你的表现。
+            </p>
+            <div className="rec-scene-grid" role="radiogroup" aria-label="演讲场景">
+              {SCENARIO_PRESETS.map((preset) => {
+                const active = activePreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`rec-scene-opt${active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setForceCustom(false);
+                      if (onScenarioPreset) onScenarioPreset(preset.id);
+                    }}
+                  >
+                    <span className="rec-scene-ic" aria-hidden="true">
+                      {preset.icon}
+                    </span>
+                    <span className="rec-scene-text">
+                      <strong>{preset.title}</strong>
+                      <span>{preset.desc}</span>
+                    </span>
+                    {active ? (
+                      <span className="rec-scene-check" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activePreset === 'custom'}
+                className={`rec-scene-opt rec-scene-opt-custom${activePreset === 'custom' ? ' is-active' : ''}`}
+                onClick={() => setForceCustom(true)}
+              >
+                <span className="rec-scene-ic" aria-hidden="true">
+                  ⚙️
+                </span>
+                <span className="rec-scene-text">
+                  <strong>自定义</strong>
+                  <span>自己调整限时、观众人数等参数</span>
+                </span>
+                {activePreset === 'custom' ? (
+                  <span className="rec-scene-check" aria-hidden="true">
+                    ✓
+                  </span>
+                ) : null}
+              </button>
+            </div>
+            <p className="rec-scene-summary">
+              当前场景参数：{scenarioSummary(scenarioParams)}
+            </p>
+
+            <details className="rec-scene-advanced" open={activePreset === 'custom'}>
+              <summary>微调场景参数</summary>
               <div className="rec-scenario">
                 <label>
-                  限时秒数 time_pressure（≥ 0）
+                  限时秒数（0 表示不限时）
                   <input
                     type="number"
                     min="0"
                     step="0.5"
                     value={scenarioParams.time_pressure}
-                    onChange={(event) =>
-                      onScenarioChange('time_pressure', Math.max(0, Number(event.target.value) || 0))
-                    }
+                    onChange={(event) => {
+                      setForceCustom(true);
+                      onScenarioChange('time_pressure', Math.max(0, Number(event.target.value) || 0));
+                    }}
                   />
                 </label>
                 <label>
-                  观众人数 audience_size（≥ 0）
+                  观众人数
                   <input
                     type="number"
                     min="0"
                     step="1"
                     value={scenarioParams.audience_size}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setForceCustom(true);
                       onScenarioChange(
                         'audience_size',
                         Math.max(0, Math.floor(Number(event.target.value) || 0)),
-                      )
-                    }
+                      );
+                    }}
                   />
                 </label>
                 <label>
-                  环境噪声 noise_level
+                  环境噪声
                   <select
                     value={scenarioParams.noise_level}
-                    onChange={(event) => onScenarioChange('noise_level', event.target.value)}
+                    onChange={(event) => {
+                      setForceCustom(true);
+                      onScenarioChange('noise_level', event.target.value);
+                    }}
                   >
-                    <option value="quiet">quiet</option>
-                    <option value="moderate">moderate</option>
-                    <option value="noisy">noisy</option>
+                    <option value="quiet">安静</option>
+                    <option value="moderate">有点嘈杂</option>
+                    <option value="noisy">很嘈杂</option>
                   </select>
                 </label>
                 <label className="inline">
                   <input
                     type="checkbox"
                     checked={scenarioParams.interruption}
-                    onChange={(event) => onScenarioChange('interruption', event.target.checked)}
+                    onChange={(event) => {
+                      setForceCustom(true);
+                      onScenarioChange('interruption', event.target.checked);
+                    }}
                   />
-                  interruption
+                  演讲可能被打断
                 </label>
                 <label className="inline">
                   <input
                     type="checkbox"
                     checked={scenarioParams.qa_pressure}
-                    onChange={(event) => onScenarioChange('qa_pressure', event.target.checked)}
+                    onChange={(event) => {
+                      setForceCustom(true);
+                      onScenarioChange('qa_pressure', event.target.checked);
+                    }}
                   />
-                  qa_pressure
+                  现场可能有提问
                 </label>
               </div>
+            </details>
+
+            <div className="rec-devices">
+              <div className="rec-device">
+                <span className="rec-device-ic" aria-hidden="true">
+                  🎙
+                </span>
+                <div className="rec-device-text">
+                  <strong>麦克风</strong>
+                  <span>每次测试默认开启</span>
+                </div>
+              </div>
+              <div className="rec-device">
+                <span className="rec-device-ic" aria-hidden="true">
+                  📷
+                </span>
+                <div className="rec-device-text">
+                  <strong>
+                    摄像头
+                    <span className={`rec-device-tag${visual.enabled ? ' is-on' : ''}`}>
+                      {visual.enabled ? '已开启' : '已关闭'}
+                    </span>
+                  </strong>
+                  <span>
+                    {visual.enabled
+                      ? '录音时自动抓拍并分析眼神、手势和表情'
+                      : '只录音，报告里不会出现镜头表现'}
+                  </span>
+                </div>
+                <button type="button" className="rec-device-btn" onClick={onOpenSettings}>
+                  去设置
+                </button>
+              </div>
+            </div>
+
+            <details className="rec-cam-advanced">
+              <summary>摄像头状态与调试（开启时自动采集，画面不上传）</summary>
               <div className="rec-visual-wrap">
                 <VisualPanel
                   enabled={visual.enabled}
@@ -375,8 +492,8 @@ export default function RecordPage({
                   onInjectDev={visual.injectDevMetrics}
                 />
               </div>
-            </div>
-          </details>
+            </details>
+          </section>
 
           <button
             type="button"

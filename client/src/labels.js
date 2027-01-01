@@ -69,3 +69,47 @@ export function levelShort(level) {
 export function statusPlain(status) {
   return SKILL_STATUS_PLAIN[status] || status || '';
 }
+
+// Severity enum (low / medium / high) -> plain-language priority meaning.
+export const SEVERITY_PLAIN = Object.freeze({
+  low: { short: '低', desc: '小问题，有空再改。' },
+  medium: { short: '中', desc: '值得改，建议按建议练一练。' },
+  high: { short: '高', desc: '优先改，对听众的影响最大。' },
+});
+
+/** One-line explainer shown near severity badges. */
+export const SEVERITY_EXPLAINER =
+  '严重程度（优先级）：高 = 优先改，对听众影响最大；中 = 值得改；低 = 小问题，有空再改。';
+
+/** "中 · medium" style display text for a severity value. */
+export function severityText(severity) {
+  const info = SEVERITY_PLAIN[severity];
+  return info ? `${info.short} · ${severity}` : severity || '';
+}
+
+/** Search keyword used by the example-video library shortcuts. */
+export const SKILL_VIDEO_KEYWORD = Object.freeze({
+  A2: '英语演讲 开场白 钩子 技巧',
+  C1: '英语演讲 开场 吸引听众 技巧',
+  C2: '英语演讲 结构 条理 连接词',
+  C3: '英语演讲 举例 论证 技巧',
+  C4: '英语演讲 简洁 表达 技巧',
+  C5: '英语演讲稿 朗读 跟读 示范',
+  B1: '英语 发音 最小对立对 think sink 示范',
+  B2: '英语 句子重音 朗读 示范',
+  B3: '英语 朗读 停顿 节奏 示范',
+  B4: '英语口语 减少 um uh 填充词 技巧',
+  B5: '英语 朗读 语速 稳定 示范',
+  'skill-0002': '英语口语 减少 um uh 填充词 技巧',
+  'skill-0004': '英语 演讲稿 要点 朗读 示范',
+  'skill-content-0001': '英语 演讲稿 要点 朗读 示范',
+  'skill-visual-gaze': '英语演讲 眼神交流 注视镜头 示范',
+  'skill-visual-gesture': '英语演讲 手势 肢体语言 示范',
+  'skill-visual-expression': '英语演讲 表情管理 微笑 示范',
+});
+
+export function skillVideoKeyword(code) {
+  if (!code) return '英语演讲 示范';
+  const key = String(code).trim();
+  return SKILL_VIDEO_KEYWORD[key] || `英语演讲 ${skillPlainName(key) || key} 示范`;
+}

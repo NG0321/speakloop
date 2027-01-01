@@ -11,6 +11,8 @@ export default function MePage({
   user,
   reportCount,
   latestOverall,
+  cameraEnabled = true,
+  onCameraToggle,
   onOpenLogin,
   onLogout,
   onOpenDemoReport,
@@ -59,6 +61,34 @@ export default function MePage({
           </button>
         </section>
       )}
+
+      <section className="me-card me-settings">
+        <h2>软件设置</h2>
+        <label className="me-setting-row">
+          <span className="me-setting-ic" aria-hidden="true">
+            📷
+          </span>
+          <span className="me-setting-text">
+            <strong>测试时默认开启摄像头</strong>
+            <span>
+              摄像头和麦克风一样默认参与每次测试：录音时自动抓拍并分析眼神、手势和表情，画面只在本机处理、不上传。关闭后只录音，报告里不会出现镜头表现。
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="me-switch"
+            role="switch"
+            aria-label="测试时默认开启摄像头"
+            checked={Boolean(cameraEnabled)}
+            onChange={(event) => {
+              if (onCameraToggle) onCameraToggle(event.target.checked);
+            }}
+          />
+        </label>
+        <p className="me-hint">
+          如果之前拒绝过系统摄像头权限：关掉再打开这个开关，然后开始一次测试，系统会再次询问；仍不行请到 手机设置 → 应用 → SpeakLoop → 权限 里打开摄像头。
+        </p>
+      </section>
 
       <section className="me-stats">
         <div className="me-stat">

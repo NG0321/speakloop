@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { postDiagnose, DEFAULT_SCENARIO_PARAMS } from '../api/diagnose.js';
 import { WavRecorder, MIN_RECORD_SECONDS } from '../audio/wavRecorder.js';
 import { submitDrill } from '../api/training.js';
+import SkillVideoLibrary from './SkillVideoLibrary.jsx';
 import {
   LEVEL_EXPLAINER,
   LEVEL_PLAIN,
@@ -148,7 +149,16 @@ function useAutoPractice({ drillId, onResult, onError }) {
   return { phase, toggle };
 }
 
-function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo }) {
+function DrillCard({
+  drill,
+  busy,
+  onSubmit,
+  onAutoResult,
+  onAutoError,
+  isDemo,
+  highlighted = false,
+  cardRef = null,
+}) {
   const { phase, toggle } = useAutoPractice({
     drillId: drill.id,
     onResult: onAutoResult,
@@ -157,7 +167,11 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
 
   const skillName = skillPlainName(drill.related_sub_skill);
   return (
-    <article className="tp-drill">
+    <article
+      ref={cardRef}
+      className={`tp-drill${highlighted ? ' is-highlight' : ''}`}
+      aria-current={highlighted ? 'true' : undefined}
+    >
       <div className="tp-drill-head">
         <h3>{drill.name}</h3>
         <span
@@ -226,6 +240,7 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
           </div>
         </details>
       ) : null}
+      <SkillVideoLibrary skill={drill.related_sub_skill} skillLabel={skillName} />
     </article>
   );
 }
@@ -241,7 +256,10 @@ export default function TrainingPage({
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [highlightId, setHighlightId] = useState(null);
   const noticeTimerRef = useRef(null);
+  const highlightTimerRef = useRef(null);
+  const drillRefs = useRef(new Map());
 
   // One toast helper: optional auto-dismiss so a transient status never stays
   // stuck on screen forever.
@@ -262,9 +280,25 @@ export default function TrainingPage({
   useEffect(
     () => () => {
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
     },
     [],
   );
+
+  // Jump from the 「今日训练」 summary card to the matching drill card below and
+  // highlight it so the user can start practising right away.
+  const jumpToDrill = useCallback((drillId) => {
+    setHighlightId(drillId);
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightId(null);
+    }, 4000);
+    const target = drillRefs.current.get(drillId);
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, []);
 
   // Re-seed the matrix whenever the parent supplies a fresh response bundle.
   // Notice is intentionally left untouched: a submit/refresh also changes data,
@@ -394,6 +428,15 @@ export default function TrainingPage({
                     {drill.recommend_reason ? (
                       <span className="tp-recommend-reason">{drill.recommend_reason}</span>
                     ) : null}
+                    {drills.some((item) => item.id === drill.id) ? (
+                      <button
+                        type="button"
+                        className="tp-jump-btn"
+                        onClick={() => jumpToDrill(drill.id)}
+                      >
+                        去练这一项 ↓
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -485,6 +528,11 @@ export default function TrainingPage({
                 onAutoResult={handleAutoResult}
                 onAutoError={handleAutoError}
                 isDemo={isDemo}
+                highlighted={highlightId === drill.id}
+                cardRef={(node) => {
+                  if (node) drillRefs.current.set(drill.id, node);
+                  else drillRefs.current.delete(drill.id);
+                }}
               />
             ))}
           </div>

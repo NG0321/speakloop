@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { skillVideoKeyword } from '../labels.js';
+import {
+  MAX_LOCAL_VIDEO_BYTES,
+  addVideo,
+  isValidVideoUrl,
+  listVideos,
+  removeVideo,
+} from '../storage/videoStore.js';
+
+/**
+ * Per-skill example-video library, stored on this device (IndexedDB).
+ *
+ * Users can save a web link (opened in the system browser) or pick a local
+ * video file (kept as a Blob on the device). Two "search online" shortcuts
+ * open a video search for this skill's keyword. Nothing is uploaded.
+ */
+
+const KIND_LABEL = Object.freeze({
+  file: '本机视频',
+  link: '网页链接',
+});
+
+function formatSize(bytes) {
+  const value = Number(bytes) || 0;
+  if (value <= 0) return '';
+  if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function SkillVideoLibrary({ skill, skillLabel }) {
+  const [open, setOpen] = useState(false);
+  const [videos, setVideos] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState('');
+  const [file, setFile] = useState(null);
+  const [playing, setPlaying] = useState(null);
+  const playingRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const revokePlaying = useCallback(() => {
+    const current = playingRef.current;
+    if (current && current.url) {
+      try {
+        URL.revokeObjectURL(current.url);
+      } catch (_) {
+        /* already revoked */
+      }
+    }
+    playingRef.current = null;
+    setPlaying(null);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await listVideos(skill);
+      setVideos(rows);
+    } finally {
+      setLoading(false);
+    }
+  }, [skill]);
+
+  useEffect(() => {
+    setOpen(false);
+    setVideos([]);
+    setError('');
+    setPlaying(null);
+  }, [skill]);
+
+  useEffect(() => () => revokePlaying(), [revokePlaying]);
+
+  const handleToggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) void load();
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setUrl('');
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleSave = async () => {
+    setError('');
+    if (!file && !isValidVideoUrl(url)) {
+      setError('请粘贴以 http:// 或 https:// 开头的视频链接，或从手机里选一个视频文件。');
+      return;
+    }
+    if (file && file.size > MAX_LOCAL_VIDEO_BYTES) {
+      setError('本地视频不能超过 80MB：请先剪辑短一点，或改用网页链接的方式保存。');
+      return;
+    }
+    setBusy(true);
+    try {
+      await addVideo({ skill, title, file, url });
+      resetForm();
+      setFormOpen(false);
+      await load();
+    } catch (err) {
+      const code = err && err.message ? err.message : '';
+      if (code === 'FILE_TOO_LARGE') setError('本地视频不能超过 80MB，请先剪辑或改用链接保存。');
+      else if (code === 'STORE_FAILED') setError('保存失败：这台设备的本地存储不可用或空间不足。');
+      else setError('保存失败，请检查内容后重试。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePlay = (video) => {
+    if (playingRef.current && playingRef.current.id === video.id) {
+      revokePlaying();
+      return;
+    }
+    revokePlaying();
+    if (!video.blob) return;
+    try {
+      const objectUrl = URL.createObjectURL(video.blob);
+      const next = { id: video.id, url: objectUrl };
+      playingRef.current = next;
+      setPlaying(next);
+    } catch (_) {
+      setError('这个本地视频无法播放，可能文件已损坏。');
+    }
+  };
+
+  const handleRemove = async (id) => {
+    if (playingRef.current && playingRef.current.id === id) revokePlaying();
+    await removeVideo(id);
+    await load();
+  };
+
+  const keyword = skillVideoKeyword(skill);
+  const bilibiliUrl = `https://search.bilibili.com/all?keyword=${encodeURIComponent(keyword)}`;
+  const bingUrl = `https://cn.bing.com/videos/search?q=${encodeURIComponent(keyword)}`;
+
+  return (
+    <div className="tp-video">
+      <button
+        type="button"
+        className={`tp-video-toggle${open ? ' is-open' : ''}`}
+        aria-expanded={open}
+        onClick={handleToggle}
+      >
+        <span>🎬 示范视频库{skillLabel ? ` · ${skillLabel}` : ''}</span>
+        <span className="tp-video-count">{videos.length > 0 ? `${videos.length} 个` : '待添加'}</span>
+      </button>
+
+      {open ? (
+        <div className="tp-video-panel">
+          <p className="tp-video-hint">
+            对照示范视频学习这个技能。视频库保存在这台手机上，只有你自己能看到；可以粘贴视频链接，也可以从手机里选一段视频存进来。
+          </p>
+
+          <div className="tp-video-links">
+            <a href={bilibiliUrl} target="_blank" rel="noopener noreferrer">
+              🔍 到 B 站找示范视频
+            </a>
+            <a href={bingUrl} target="_blank" rel="noopener noreferrer">
+              🔍 到必应找示范视频
+            </a>
+          </div>
+
+          {loading ? (
+            <p className="tp-video-meta">正在读取本地视频库…</p>
+          ) : videos.length === 0 ? (
+            <p className="tp-video-empty">
+              这个技能的示范视频库还是空的。点下面的「添加视频」，把你在网上找到的好示范存进来，之后可以反复对照练习。
+            </p>
+          ) : (
+            <ul className="tp-video-list">
+              {videos.map((video) => (
+                <li className="tp-video-item" key={video.id}>
+                  <div className="tp-video-item-head">
+                    <strong>{video.title}</strong>
+                    <span className={`tp-video-kind tp-video-kind-${video.kind}`}>
+                      {KIND_LABEL[video.kind] || '视频'}
+                    </span>
+                  </div>
+                  {video.note ? <p className="tp-video-note">{video.note}</p> : null}
+                  {video.kind === 'file' && video.size ? (
+                    <p className="tp-video-meta">{formatSize(video.size)} · 已保存在本机</p>
+                  ) : null}
+                  <div className="tp-video-actions">
+                    {video.kind === 'link' ? (
+                      <a
+                        className="tp-video-open"
+                        href={video.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        ▶ 播放学习（浏览器打开）
+                      </a>
+                    ) : (
+                      <button type="button" className="tp-video-open" onClick={() => handlePlay(video)}>
+                        {playing && playing.id === video.id ? '■ 暂停播放' : '▶ 播放学习'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="tp-video-del"
+                      onClick={() => handleRemove(video.id)}
+                    >
+                      删除
+                    </button>
+                  </div>
+                  {playing && playing.id === video.id ? (
+                    <video
+                      className="tp-video-player"
+                      src={playing.url}
+                      controls
+                      autoPlay
+                      playsInline
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {formOpen ? (
+            <div className="tp-video-form">
+              <label>
+                标题（可选）
+                <input
+                  type="text"
+                  maxLength={60}
+                  placeholder="例如：眼神交流示范 30 秒"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </label>
+              <label>
+                视频链接（粘贴网页视频地址）
+                <input
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://..."
+                  value={url}
+                  onChange={(event) => {
+                    setUrl(event.target.value);
+                    if (event.target.value) setFile(null);
+                  }}
+                />
+              </label>
+              <label>
+                或从手机里选一个视频（保存在本机，单个不超过 80MB）
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/*"
+                  onChange={(event) => {
+                    const chosen = event.target.files && event.target.files[0];
+                    setFile(chosen || null);
+                    if (chosen) setUrl('');
+                  }}
+                />
+              </label>
+              {file ? (
+                <p className="tp-video-meta">
+                  已选：{file.name}（{formatSize(file.size)}）
+                </p>
+              ) : null}
+              <div className="tp-video-form-actions">
+                <button type="button" className="tp-video-save" disabled={busy} onClick={handleSave}>
+                  {busy ? '正在保存…' : '保存到训练库'}
+                </button>
+                <button
+                  type="button"
+                  className="tp-video-cancel"
+                  disabled={busy}
+                  onClick={() => {
+                    setFormOpen(false);
+                    resetForm();
+                    setError('');
+                  }}
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="tp-video-add-toggle" onClick={() => setFormOpen(true)}>
+              ＋ 添加视频到训练库
+            </button>
+          )}
+
+          {error ? (
+            <p className="tp-video-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import {
 } from './api/diagnose.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
 import { recommendLimitSec } from './record/duration.js';
+import { SCENARIO_PRESETS } from './record/scenarios.js';
 import ReportPage from './report/ReportPage.jsx';
 import { MOCK_DIAGNOSIS_RESULT } from './report/mockDiagnosisResult.js';
 import TrainingPage from './training/TrainingPage.jsx';
@@ -648,6 +649,12 @@ export default function App() {
     setScenarioParams((current) => ({ ...current, [key]: value }));
   }, []);
 
+  // Scenario presets only fill the five frozen ScenarioParams values.
+  const applyScenarioPreset = useCallback((presetId) => {
+    const preset = SCENARIO_PRESETS.find((item) => item.id === presetId);
+    if (preset) setScenarioParams({ ...preset.params });
+  }, []);
+
   // ---- Training tab ---------------------------------------------------------
   const loadLiveTraining = useCallback(async () => {
     setTrainingLoading(true);
@@ -839,6 +846,8 @@ export default function App() {
             onAnxietyChange={setAnxietyBefore}
             scenarioParams={scenarioParams}
             onScenarioChange={updateScenario}
+            onScenarioPreset={applyScenarioPreset}
+            onOpenSettings={() => goTab('me')}
             visual={visual}
             limitSec={recordLimitSec}
             recommendedLimitSec={recommendedLimitSec}
@@ -937,6 +946,8 @@ export default function App() {
             }
             onOpenLogin={openLogin}
             onLogout={handleLogout}
+            cameraEnabled={visualEnabled}
+            onCameraToggle={(value) => visual.setCameraPreference(value)}
             onOpenDemoReport={() => openDemoReport(MOCK_DIAGNOSIS_RESULT)}
             onOpenDemoVisual={() => openDemoReport(DEV_VISUAL_REPORT_RESULT)}
             onOpenDemoTraining={() => openTrainingDemo(MOCK_TRAINING_DATA)}

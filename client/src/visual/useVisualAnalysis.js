@@ -5,9 +5,15 @@ import {
   requestCameraPermission,
 } from './frameAnalyzer.js';
 import { DEV_VISUAL_METRICS } from './devVisualFixtures.js';
+import { readSettings, saveSettings } from '../settings.js';
 
 /**
  * Local UI state for the optional camera-assisted analysis.
+ *
+ * Camera sits on equal footing with the microphone: the device setting
+ * `cameraEnabled` defaults to ON, so every test captures camera metrics and
+ * stills unless the user switches it off in 「我的 → 软件设置」. Permission is
+ * still only requested when needed; the stream is never kept open while idle.
  *
  * Flow:
  *  - toggle ON -> ask camera permission only (stream is released at once)
@@ -32,19 +38,21 @@ const STATUS_LABEL = Object.freeze({
 const RUNNING_MESSAGE =
   '本地采样中：画面只在本机处理、不上传，只把几个百分比数字发给后端生成建议；抓拍会显示在报告里。';
 const ARMED_MESSAGE =
-  '摄像头权限已就绪：开始录音时会自动采集，并在报告里生成镜头表现与抓拍。';
+  '摄像头已开启：开始录音时会自动采集，并在报告里生成镜头表现与抓拍。可在「我的 → 软件设置」里关闭。';
 
 export function useVisualAnalysis() {
-  const [enabled, setEnabled] = useState(false);
-  const [status, setStatus] = useState('off');
-  const [message, setMessage] = useState('');
+  const [enabled, setEnabledState] = useState(() => readSettings().cameraEnabled !== false);
+  const [status, setStatus] = useState(() => (readSettings().cameraEnabled !== false ? 'armed' : 'off'));
+  const [message, setMessage] = useState(() =>
+    readSettings().cameraEnabled !== false ? ARMED_MESSAGE : '',
+  );
   const [metrics, setMetrics] = useState(null);
   const [snapshots, setSnapshots] = useState([]);
   const [devInjected, setDevInjected] = useState(false);
   const analyzerRef = useRef(null);
   const uploadMetricsRef = useRef(null);
   const snapshotsRef = useRef([]);
-  const enabledRef = useRef(false);
+  const enabledRef = useRef(readSettings().cameraEnabled !== false);
   const devInjectedRef = useRef(false);
 
   const stop = useCallback(() => {
@@ -142,7 +150,8 @@ export function useVisualAnalysis() {
     async (next) => {
       const value = Boolean(next);
       enabledRef.current = value;
-      setEnabled(value);
+      setEnabledState(value);
+      saveSettings({ cameraEnabled: value });
       if (value) {
         await retry();
         return;
@@ -158,6 +167,37 @@ export function useVisualAnalysis() {
       setMessage('');
     },
     [retry, stop],
+  );
+
+  /**
+   * Persist the camera preference from 「我的 → 软件设置」. Turning it off
+   * releases any active sampler; turning it on only arms the next recording
+   * (permission is requested at recording time if the OS still needs it).
+   */
+  const setCameraPreference = useCallback(
+    (next) => {
+      const value = Boolean(next);
+      saveSettings({ cameraEnabled: value });
+      enabledRef.current = value;
+      setEnabledState(value);
+      if (!value) {
+        stop();
+        uploadMetricsRef.current = null;
+        snapshotsRef.current = [];
+        setMetrics(null);
+        setSnapshots([]);
+        setDevInjected(false);
+        devInjectedRef.current = false;
+        setStatus('off');
+        setMessage('');
+        return;
+      }
+      if (!analyzerRef.current) {
+        setStatus('armed');
+        setMessage(ARMED_MESSAGE);
+      }
+    },
+    [stop],
   );
 
   /** DEV-ONLY explicit injection; requires the switch to be ON. */
@@ -200,6 +240,7 @@ export function useVisualAnalysis() {
     retry,
     stop,
     toggle,
+    setCameraPreference,
     injectDevMetrics,
     getUploadMetrics,
     getUploadSnapshots,

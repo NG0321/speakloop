@@ -3,8 +3,11 @@ import { ArrowLeftIcon } from '../components/icons.jsx';
 import {
   LEVEL_EXPLAINER,
   LEVEL_PLAIN,
+  SEVERITY_EXPLAINER,
+  SEVERITY_PLAIN,
   levelShort,
   levelText,
+  severityText,
   skillPlainName,
   statusPlain,
 } from '../labels.js';
@@ -120,7 +123,7 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
       <section className="rp-visual rp-visual-off">
         <h2 className="rp-section-title">镜头表现（摄像头辅助）</h2>
         <p className="rp-visual-off-note">
-          本次没有开启摄像头辅助，所以没有镜头抓拍和镜头表现分析。开始测试前在「更多设置 → 开启摄像头辅助分析」打开即可。
+          本次没有开启摄像头，所以没有镜头抓拍和镜头表现分析。到「我的 → 软件设置」打开「测试时默认开启摄像头」后再测一次即可。
         </p>
       </section>
     );
@@ -334,20 +337,61 @@ function PlanSection({ plan, planError, onGoTraining }) {
   );
 }
 
+// Severity enum values are kept verbatim; the plain-language meaning is added
+// next to them. Colour blocks help users tell categories apart at a glance.
+const DIMENSION_CATEGORY = Object.freeze([
+  { key: 'pronunciation', label: '发音', color: '#7c3aed' },
+  { key: 'fluency', label: '流利度', color: '#2563eb' },
+  { key: 'prosody', label: '韵律', color: '#0d9488' },
+  { key: 'content', label: '内容', color: '#d97706' },
+  { key: 'visual', label: '镜头表现', color: '#16a34a' },
+]);
+
+function DimensionLegend({ items }) {
+  const counts = {};
+  for (const item of items) {
+    const key = isVisualItem(item)
+      ? 'visual'
+      : ['pronunciation', 'fluency', 'prosody', 'content'].includes(item.dimension)
+        ? item.dimension
+        : 'other';
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  const active = DIMENSION_CATEGORY.filter((cat) => (counts[cat.key] || 0) > 0);
+  if (active.length === 0) return null;
+  return (
+    <div className="rp-legend" aria-label="诊断类别图例">
+      {active.map((cat) => (
+        <span className={`rp-legend-chip rp-legend-${cat.key}`} key={cat.key}>
+          <i aria-hidden="true" />
+          {cat.label} {counts[cat.key]} 条
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function severityKey(value) {
+  return ['low', 'medium', 'high'].includes(value) ? value : 'low';
+}
+
 function OisCard({ item, onReplay }) {
-  const dimensionText = DIMENSION_LABEL[item.dimension] || '诊断';
-  const severityText = SEVERITY_LABEL[item.severity] || '';
-  const severityKey = ['low', 'medium', 'high'].includes(item.severity) ? item.severity : 'low';
+  const visualItem = isVisualItem(item);
+  const dimensionText = visualItem ? '镜头表现' : DIMENSION_LABEL[item.dimension] || '诊断';
   const visualTag = getVisualTag(item);
-  const dimensionKey = ['pronunciation', 'fluency', 'prosody', 'content'].includes(item.dimension)
-    ? item.dimension
-    : 'other';
+  const dimensionKey = visualItem
+    ? 'visual'
+    : ['pronunciation', 'fluency', 'prosody', 'content'].includes(item.dimension)
+      ? item.dimension
+      : 'other';
+  const severityInfo = SEVERITY_PLAIN[item.severity];
+  const severityTitle = severityInfo ? severityInfo.desc : '';
 
   return (
     <article className={`rp-card rp-card-${dimensionKey}`}>
       <div className="rp-card-head">
         <div className="rp-card-title">
-          <span className="rp-dim">{dimensionText}</span>
+          <span className={`rp-dim rp-dim-${dimensionKey}`}>{dimensionText}</span>
           <code className="rp-dim-en">{item.dimension}</code>
           <span className="rp-time">{formatTimeRange(item.time_range)}</span>
           {visualTag ? (
@@ -356,18 +400,21 @@ function OisCard({ item, onReplay }) {
             </span>
           ) : null}
         </div>
-        <span className={`rp-badge rp-badge-${severityKey}`} aria-label={`严重程度 ${item.severity}`}>
-          {item.severity}
-          {severityText ? ` · ${severityText}` : ''}
+        <span
+          className={`rp-badge rp-badge-${severityKey(item.severity)}`}
+          aria-label={`严重程度 ${item.severity}${severityInfo ? `，${severityInfo.desc}` : ''}`}
+          title={severityTitle}
+        >
+          {severityText(item.severity)}
         </span>
       </div>
 
       <div className="rp-ois">
-        <div className="rp-ois-row">
+        <div className="rp-ois-row rp-ois-row-o">
           <span className="rp-ois-label">观察 <b>O</b></span>
           <p className="rp-ois-text">{item.observation}</p>
         </div>
-        <div className="rp-ois-row">
+        <div className="rp-ois-row rp-ois-row-i">
           <span className="rp-ois-label">影响 <b>I</b></span>
           <p className="rp-ois-text">{item.impact}</p>
         </div>
@@ -536,6 +583,14 @@ export default function ReportPage({
         </div>
         <p className="rp-overview-note">{LEVEL_EXPLAINER}</p>
       </section>
+
+      {items.length > 0 ? (
+        <section className="rp-categories" aria-label="诊断分类与优先级说明">
+          <p className="rp-categories-title">颜色分类：不同颜色代表不同方面的问题</p>
+          <DimensionLegend items={items} />
+          <p className="rp-severity-note">{SEVERITY_EXPLAINER}</p>
+        </section>
+      ) : null}
 
       {transcript && transcript.full_text && !isDemo ? (
         <section className="rp-transcript">
