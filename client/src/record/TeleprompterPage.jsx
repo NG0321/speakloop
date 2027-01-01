@@ -22,6 +22,7 @@ function formatClock(seconds) {
 export default function TeleprompterPage({
   referenceText,
   elapsedSec,
+  limitSec,
   phase,
   paused,
   message,
@@ -44,7 +45,13 @@ export default function TeleprompterPage({
         <div className={`prompt-status${recording && !paused ? ' is-live' : ''}`} role="status">
           <span className="prompt-dot" aria-hidden="true" />
           <span>
-            {paused ? '已暂停' : recording ? `录音中 ${formatClock(elapsedSec)}` : phase === 'uploading' ? '正在生成报告…' : '录音'}
+            {paused
+              ? '已暂停'
+              : recording
+                ? `录音中 ${formatClock(elapsedSec)} / ${formatClock(limitSec || 120)}`
+                : phase === 'uploading'
+                  ? '正在生成报告…'
+                  : '录音'}
           </span>
         </div>
         <div className="prompt-font" aria-label="调整字号">

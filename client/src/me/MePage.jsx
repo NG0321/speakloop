@@ -1,4 +1,5 @@
 import { MicIcon } from '../components/icons.jsx';
+import { levelShort } from '../labels.js';
 
 /**
  * 「我的」页：匿名会话信息、隐私说明与折叠起来的 DEV-ONLY 调试入口。
@@ -37,8 +38,8 @@ export default function MePage({
           <span>本次会话报告</span>
         </div>
         <div className="me-stat">
-          <strong>{latestOverall || '—'}</strong>
-          <span>最近建议台阶</span>
+          <strong>{latestOverall ? levelShort(latestOverall) || latestOverall : '—'}</strong>
+          <span>最近建议台阶{latestOverall ? `（${latestOverall}）` : ''}</span>
         </div>
       </section>
 

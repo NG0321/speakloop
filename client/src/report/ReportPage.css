@@ -520,13 +520,33 @@
 }
 
 .rp-plan-level {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 55%;
   padding: 2px 8px;
   border-radius: 8px;
   background: #e8eefc;
   color: #2f4f9e;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.rp-overview-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rp-line);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--rp-muted);
+}
+
+.rp-skill-code {
+  font-size: 11px;
+  color: var(--rp-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
 }
 
 .rp-plan-meta,

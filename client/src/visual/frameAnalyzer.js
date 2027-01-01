@@ -30,7 +30,8 @@ export class VisualAnalysisError extends Error {
 
 const FAILURE_HINTS = Object.freeze({
   VISUAL_UNSUPPORTED: '当前浏览器不支持摄像头采集或本地画布分析，已自动降级，录音仍可继续。',
-  VISUAL_PERMISSION_DENIED: '摄像头权限被拒绝，已自动降级，录音仍可继续。',
+  VISUAL_PERMISSION_DENIED:
+    '摄像头权限还没打开：请在弹窗里点「允许」。如果之前点过拒绝，请到 手机设置 → 应用 → SpeakLoop → 权限 里打开摄像头，再回来点「重新申请摄像头权限」。',
   VISUAL_NO_DEVICE: '没有找到可用摄像头，已自动降级，录音仍可继续。',
   VISUAL_MODEL_FAILED: '本地模型或 wasm 不可用，已改用等价本地数值抽样，录音仍可继续。',
   VISUAL_UNKNOWN: '本地视觉分析未能启动，已自动降级，录音仍可继续。',

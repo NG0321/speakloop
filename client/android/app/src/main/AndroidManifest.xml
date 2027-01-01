@@ -43,4 +43,11 @@
          RECORD_AUDIO for getUserMedia(); without this manifest entry the whole
          permission request is auto-denied and recording fails. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Optional camera-assisted analysis: asked once at app start. If the user
+         declines, the WebView getUserMedia() path asks again when they switch
+         the camera feature on. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 </manifest>

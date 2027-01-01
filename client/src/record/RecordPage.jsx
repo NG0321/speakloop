@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_RECORD_SECONDS } from '../audio/wavRecorder.js';
 import VisualPanel from '../visual/VisualPanel.jsx';
 import { MicIcon } from '../components/icons.jsx';
+import { DURATION_OPTIONS, countWords, estimateSpeechSeconds } from './duration.js';
 
 /**
  * 演讲测试首页：参考稿 + 紧张自评 + 场景参数 + 摄像头辅助 + 录音状态。
@@ -19,6 +19,13 @@ const ANXIETY_LABEL = Object.freeze({
   5: '很紧张',
 });
 
+function formatEstimate(seconds) {
+  if (seconds < 60) return `${seconds} 秒`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest === 0 ? `${minutes} 分钟` : `${minutes} 分 ${rest} 秒`;
+}
+
 function formatClock(seconds) {
   const safe = Math.max(0, seconds);
   const minutes = Math.floor(safe / 60);
@@ -34,6 +41,9 @@ export default function RecordPage({
   scenarioParams,
   onScenarioChange,
   visual,
+  limitSec,
+  recommendedLimitSec,
+  onLimitChange,
   phase,
   paused,
   elapsedSec,
@@ -54,6 +64,12 @@ export default function RecordPage({
 }) {
   const textareaRef = useRef(null);
   const [refError, setRefError] = useState(false);
+  const wordCount = countWords(referenceText);
+  const estimateSec = estimateSpeechSeconds(referenceText);
+  const recommendedSec = recommendedLimitSec || DURATION_OPTIONS[0];
+  const neededSec = estimateSec > 0 ? Math.ceil(estimateSec * 1.15) : 0;
+  const scriptTooLong = estimateSec > 0 && neededSec > 120;
+  const capShorterThanEstimate = !scriptTooLong && estimateSec > 0 && limitSec < neededSec;
 
   useEffect(() => {
     if (refError && referenceText.trim()) setRefError(false);
@@ -121,7 +137,7 @@ export default function RecordPage({
               </div>
               <div className="rec-clock" aria-label="录音计时">
                 <strong>{formatClock(elapsedSec)}</strong>
-                <span> / {MAX_RECORD_SECONDS} 秒</span>
+                <span> / {limitSec} 秒</span>
               </div>
               <div className="rec-script-preview" aria-label="当前参考稿">
                 {referenceText}
@@ -232,6 +248,52 @@ export default function RecordPage({
             </div>
           </section>
 
+          <section className="rec-card">
+            <div className="rec-card-head">
+              <h2>这次大概读多久</h2>
+              <span className="rec-optional">按稿估算 · 可修改</span>
+            </div>
+            {wordCount > 0 ? (
+              <p className="rec-hint">
+                参考稿共 {wordCount} 个词，按正常朗读语速估算约 {formatEstimate(estimateSec)}；推荐上限 {recommendedSec} 秒。到上限会自动停止并直接生成报告。
+              </p>
+            ) : (
+              <p className="rec-hint">
+                填好参考稿后会自动估算朗读时长；也可以先选一个录音上限，到点自动停止并生成报告。
+              </p>
+            )}
+            <div className="rec-duration-row" role="radiogroup" aria-label="录音时长上限">
+              {DURATION_OPTIONS.map((sec) => {
+                const active = limitSec === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`rec-dur-chip${active ? ' is-active' : ''}`}
+                    onClick={() => onLimitChange(sec)}
+                  >
+                    <strong>{sec} 秒</strong>
+                    {wordCount > 0 && sec === recommendedSec ? (
+                      <span className="rec-dur-badge">推荐</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {scriptTooLong ? (
+              <p className="rec-dur-warn" role="alert">
+                按当前稿件估算约 {formatEstimate(estimateSec)}，超过了单次录音 120 秒的上限：建议先把稿子精简到 120 秒以内。本次最多录到 120 秒会自动停止并生成报告。
+              </p>
+            ) : null}
+            {capShorterThanEstimate ? (
+              <p className="rec-dur-warn" role="status">
+                你选了 {limitSec} 秒，比按稿件估算的 {formatEstimate(estimateSec)} 短：读到 {limitSec} 秒会自动停止并生成报告，可能读不完稿子。
+              </p>
+            ) : null}
+          </section>
+
           <details className="rec-details">
             <summary>更多设置（场景参数 · 摄像头辅助分析）</summary>
             <div className="rec-details-body">
@@ -300,6 +362,7 @@ export default function RecordPage({
                   metrics={visual.metrics}
                   devInjected={visual.devInjected}
                   onToggle={visual.toggle}
+                  onRetry={visual.start}
                   onInjectDev={visual.injectDevMetrics}
                 />
               </div>
@@ -315,7 +378,7 @@ export default function RecordPage({
             <MicIcon />
             开始演讲测试
           </button>
-          <p className="rec-footnote">录音上限 120 秒；结束后自动上传并生成诊断报告。</p>
+          <p className="rec-footnote">录音上限 {limitSec} 秒（可在上方调整）；结束后自动上传并生成诊断报告。</p>
         </>
       )}
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SCENARIO_PARAMS,
   describeError,
@@ -6,6 +6,7 @@ import {
   postDiagnose,
 } from './api/diagnose.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
+import { recommendLimitSec } from './record/duration.js';
 import ReportPage from './report/ReportPage.jsx';
 import { MOCK_DIAGNOSIS_RESULT } from './report/mockDiagnosisResult.js';
 import TrainingPage from './training/TrainingPage.jsx';
@@ -63,6 +64,16 @@ export default function App() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [referenceText, setReferenceText] = useState(DEFAULT_REFERENCE_TEXT);
   const [anxietyBefore, setAnxietyBefore] = useState(3);
+  // Recording cap chosen before start; defaults to the script-based estimate
+  // until the user picks a chip manually.
+  const [recordLimitSec, setRecordLimitSec] = useState(() =>
+    recommendLimitSec(DEFAULT_REFERENCE_TEXT),
+  );
+  const [limitPickedByUser, setLimitPickedByUser] = useState(false);
+  const recommendedLimitSec = useMemo(() => recommendLimitSec(referenceText), [referenceText]);
+  useEffect(() => {
+    if (!limitPickedByUser) setRecordLimitSec(recommendedLimitSec);
+  }, [recommendedLimitSec, limitPickedByUser]);
   const [scenarioParams, setScenarioParams] = useState({ ...DEFAULT_SCENARIO_PARAMS });
   const [message, setMessage] = useState('');
   const [pendingBlob, setPendingBlob] = useState(null);
@@ -98,6 +109,9 @@ export default function App() {
   const abortRef = useRef(null);
   const trackEndedRef = useRef(() => {});
   const limitReachedRef = useRef(() => {});
+  // Cap (seconds) that was active for the current/last recording; used only
+  // for the readable "reached the limit" hint.
+  const activeLimitRef = useRef(recordLimitSec);
   // Local object URL for the latest real recording. Used only by ReportPage's
   // replay control; it is never sent to the backend or persisted.
   const audioUrlRef = useRef(null);
@@ -223,7 +237,7 @@ export default function App() {
         setPhase('stopped');
         setMessage(
           reason === 'limit'
-            ? '已达到 120 秒上限，自动停止；本次录音过短，请重录。'
+            ? `已达到 ${activeLimitRef.current} 秒上限，自动停止；本次录音过短，请重录。`
             : '录音太短（需至少 0.5 秒），请重录后再上传。',
         );
         return;
@@ -291,10 +305,12 @@ export default function App() {
 
       const recorder = new WavRecorder();
       recorderRef.current = recorder;
+      activeLimitRef.current = recordLimitSec;
       try {
         await recorder.start({
           onTrackEnded: () => trackEndedRef.current(),
           onLimitReached: () => limitReachedRef.current(),
+          maxSeconds: recordLimitSec,
         });
         setPhase('recording');
         startTimer();
@@ -309,6 +325,7 @@ export default function App() {
     },
     [
       referenceText,
+      recordLimitSec,
       clearTimer,
       startTimer,
       visualEnabled,
@@ -317,6 +334,11 @@ export default function App() {
       navigate,
     ],
   );
+
+  const handleLimitChange = useCallback((seconds) => {
+    setLimitPickedByUser(true);
+    setRecordLimitSec(seconds);
+  }, []);
 
   const handleRequestStart = useCallback(() => {
     if (!referenceText.trim()) {
@@ -554,6 +576,9 @@ export default function App() {
             scenarioParams={scenarioParams}
             onScenarioChange={updateScenario}
             visual={visual}
+            limitSec={recordLimitSec}
+            recommendedLimitSec={recommendedLimitSec}
+            onLimitChange={handleLimitChange}
             phase={phase}
             paused={paused}
             elapsedSec={elapsedSec}
@@ -578,6 +603,7 @@ export default function App() {
           <TeleprompterPage
             referenceText={referenceText}
             elapsedSec={elapsedSec}
+            limitSec={recordLimitSec}
             phase={phase}
             paused={paused}
             message={message}

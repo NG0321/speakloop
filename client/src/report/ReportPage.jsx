@@ -1,5 +1,13 @@
 import { useRef, useState } from 'react';
 import { ArrowLeftIcon } from '../components/icons.jsx';
+import {
+  LEVEL_EXPLAINER,
+  LEVEL_PLAIN,
+  levelShort,
+  levelText,
+  skillPlainName,
+  statusPlain,
+} from '../labels.js';
 
 /**
  * Report page.
@@ -141,10 +149,20 @@ function PlanSection({ plan, planError, onGoTraining }) {
             <li key={drill.id} className="rp-plan-item">
               <div className="rp-plan-item-head">
                 <strong>{drill.name}</strong>
-                <span className="rp-plan-level">{drill.scaffold_level}</span>
+                <span
+                  className="rp-plan-level"
+                  title={LEVEL_PLAIN[drill.scaffold_level] ? LEVEL_PLAIN[drill.scaffold_level].desc : ''}
+                >
+                  {levelText(drill.scaffold_level)}
+                </span>
               </div>
               <p className="rp-plan-meta">
-                预计 {drill.duration_sec} 秒 · 关联技能 <code>{drill.related_sub_skill}</code>
+                预计 {drill.duration_sec} 秒 · 训练技能{' '}
+                {skillPlainName(drill.related_sub_skill)
+                  ? `${skillPlainName(drill.related_sub_skill)}（`
+                  : ''}
+                <code>{drill.related_sub_skill}</code>
+                {skillPlainName(drill.related_sub_skill) ? '）' : ''}
               </p>
               {drill.skill_label ? <p className="rp-plan-label">{drill.skill_label}</p> : null}
               {drill.focus_description ? <p className="rp-plan-focus">{drill.focus_description}</p> : null}
@@ -165,7 +183,8 @@ function PlanSection({ plan, planError, onGoTraining }) {
         <div className="rp-plan-integration">
           <strong>{integration.scaffold_level === 'L4' ? '整合练习（可选）' : '可选进阶任务'}</strong>
           <span>
-            {integration.name} · 预计 {integration.duration_sec} 秒 · {integration.scaffold_level}
+            {integration.name} · 预计 {integration.duration_sec} 秒 ·{' '}
+            {levelText(integration.scaffold_level)}
           </span>
         </div>
       ) : null}
@@ -224,8 +243,16 @@ function OisCard({ item, onReplay }) {
       <div className="rp-foot">
         <div className="rp-tags">
           <span className="rp-tag rp-tag-ref">证据 {item.evidence_ref}</span>
-          <span className="rp-tag">技能 {item.sub_skill}</span>
-          <span className="rp-tag">台阶 {item.scaffold_level_required}</span>
+          <span className="rp-tag">
+            {skillPlainName(item.sub_skill)
+              ? `技能：${skillPlainName(item.sub_skill)}（${item.sub_skill}）`
+              : `技能 ${item.sub_skill}`}
+          </span>
+          <span className="rp-tag" title={LEVEL_PLAIN[item.scaffold_level_required] ? LEVEL_PLAIN[item.scaffold_level_required].desc : ''}>
+            {LEVEL_PLAIN[item.scaffold_level_required]
+              ? `建议台阶：${item.scaffold_level_required} · ${levelShort(item.scaffold_level_required)}`
+              : `台阶 ${item.scaffold_level_required}`}
+          </span>
         </div>
         <button type="button" className="rp-replay" onClick={() => onReplay(item)}>
           重听此处
@@ -333,12 +360,18 @@ export default function ReportPage({
         </div>
         <div className="rp-overview-item">
           <span className="rp-overview-label">建议总台阶</span>
-          <strong className="rp-overview-value">{overallLevel || '未提供'}</strong>
+          <strong
+            className="rp-overview-value"
+            title={LEVEL_PLAIN[overallLevel] ? LEVEL_PLAIN[overallLevel].desc : ''}
+          >
+            {overallLevel ? levelText(overallLevel) : '未提供'}
+          </strong>
         </div>
         <div className="rp-overview-item">
           <span className="rp-overview-label">本次诊断条数</span>
           <strong className="rp-overview-value">{items.length} 条</strong>
         </div>
+        <p className="rp-overview-note">{LEVEL_EXPLAINER}</p>
       </section>
 
       {transcript && transcript.full_text && !isDemo ? (
@@ -377,18 +410,22 @@ export default function ReportPage({
         <section className="rp-skills">
           <h2 className="rp-skills-title">本次技能状态</h2>
           <div className="rp-skill-list">
-            {skillStates.map((state) => (
-              <div className="rp-skill-item" key={state.skill_id}>
-                <div className="rp-skill-head">
-                  <strong>{state.skill_id}</strong>
-                  <span className="rp-skill-status">{state.status}</span>
+            {skillStates.map((state) => {
+              const plainName = skillPlainName(state.skill_id);
+              return (
+                <div className="rp-skill-item" key={state.skill_id}>
+                  <div className="rp-skill-head">
+                    <strong>{plainName || state.skill_id}</strong>
+                    <span className="rp-skill-status">{statusPlain(state.status)}</span>
+                  </div>
+                  {plainName ? <span className="rp-skill-code">{state.skill_id}</span> : null}
+                  <span className="rp-skill-meta">
+                    上次得分 {typeof state.last_score === 'number' ? state.last_score.toFixed(2) : '—'} · 累计练了{' '}
+                    {state.attempts} 次
+                  </span>
                 </div>
-                <span className="rp-skill-meta">
-                  上次得分 {typeof state.last_score === 'number' ? state.last_score.toFixed(2) : '—'} · 累计{' '}
-                  {state.attempts} 次
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}

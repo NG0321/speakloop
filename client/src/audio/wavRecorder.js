@@ -92,9 +92,12 @@ export class WavRecorder {
     this.onTrackEnded = null;
     this.onLimitReached = null;
     this.limitNotified = false;
+    // Recording cap chosen by the user before starting (seconds). Never above
+    // the backend limit MAX_RECORD_SECONDS; defaults to it when not supplied.
+    this.maxSeconds = MAX_RECORD_SECONDS;
     // Local-only UI control: while paused the processor ignores incoming
-    // samples, so elapsedSec (frames / sampleRate) freezes and the 120s cap
-    // only counts recorded audio.
+    // samples, so elapsedSec (frames / sampleRate) freezes and the cap only
+    // counts recorded audio.
     this.paused = false;
   }
 
@@ -110,7 +113,7 @@ export class WavRecorder {
     this.paused = false;
   }
 
-  async start({ onTrackEnded, onLimitReached } = {}) {
+  async start({ onTrackEnded, onLimitReached, maxSeconds } = {}) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const error = new Error('MIC_UNSUPPORTED');
       error.code = 'MIC_UNSUPPORTED';
@@ -121,6 +124,10 @@ export class WavRecorder {
     this.frames = 0;
     this.limitNotified = false;
     this.paused = false;
+    const requested = Number(maxSeconds);
+    this.maxSeconds = Number.isFinite(requested) && requested > 0
+      ? Math.min(requested, MAX_RECORD_SECONDS)
+      : MAX_RECORD_SECONDS;
     this.onTrackEnded = onTrackEnded || null;
     this.onLimitReached = onLimitReached || null;
 
@@ -163,7 +170,7 @@ export class WavRecorder {
       const channel = event.inputBuffer.getChannelData(0);
       this.chunks.push(new Float32Array(channel));
       this.frames += channel.length;
-      if (!this.limitNotified && this.frames / this.actualSampleRate >= MAX_RECORD_SECONDS) {
+      if (!this.limitNotified && this.frames / this.actualSampleRate >= this.maxSeconds) {
         this.limitNotified = true;
         if (this.onLimitReached) this.onLimitReached();
       }

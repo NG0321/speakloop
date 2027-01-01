@@ -28,6 +28,7 @@ export default function VisualPanel({
   metrics,
   devInjected,
   onToggle,
+  onRetry,
   onInjectDev,
 }) {
   return (
@@ -47,6 +48,12 @@ export default function VisualPanel({
       ) : null}
 
       {message ? <p className="vp-message" role="status">{message}</p> : null}
+
+      {enabled && status === 'degraded' && onRetry ? (
+        <button type="button" className="vp-retry" onClick={onRetry}>
+          重新申请摄像头权限
+        </button>
+      ) : null}
 
       {metrics ? (
         <div className="vp-metrics">

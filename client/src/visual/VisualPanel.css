@@ -52,6 +52,17 @@
 .vp-privacy { color: var(--vp-blue); }
 .vp-message { color: var(--vp-muted); }
 
+.vp-retry {
+  margin-top: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-blue);
+  background: #ffffff;
+  color: var(--vp-blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .vp-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

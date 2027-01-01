@@ -119,6 +119,71 @@
   border-radius: 999px;
 }
 
+.rec-optional {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.rec-duration-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rec-dur-chip {
+  position: relative;
+  flex: 1 1 56px;
+  min-width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fbfcfe;
+  color: var(--muted);
+  transition: all 0.12s ease;
+}
+
+.rec-dur-chip strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rec-dur-chip.is-active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) inset;
+}
+
+.rec-dur-badge {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.rec-dur-warn {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #92400e;
+  background: #fff7e6;
+  border: 1px solid #f4d7a5;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
 .rec-textarea {
   width: 100%;
   min-height: 132px;

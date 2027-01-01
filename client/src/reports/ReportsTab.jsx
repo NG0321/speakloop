@@ -1,4 +1,5 @@
 import { MicIcon, ReportIcon } from '../components/icons.jsx';
+import { levelText } from '../labels.js';
 
 function formatDateTime(timestamp) {
   if (!timestamp) return '刚刚';
@@ -65,7 +66,8 @@ export default function ReportsTab({ reports, onOpen, onStartTest }) {
                       <span className="report-item-time">{formatDateTime(report.createdAt)}</span>
                       <strong>{items.length} 条诊断建议</strong>
                       <span className="report-item-meta">
-                        时长 {formatDuration(meta.duration_sec)} · 建议台阶 {overall || '—'}
+                        时长 {formatDuration(meta.duration_sec)} · 建议台阶{' '}
+                        {overall ? levelText(overall) : '—'}
                       </span>
                     </span>
                     <span className="report-item-arrow" aria-hidden="true">›</span>

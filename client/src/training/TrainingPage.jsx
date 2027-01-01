@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { postDiagnose, DEFAULT_SCENARIO_PARAMS } from '../api/diagnose.js';
 import { WavRecorder, MIN_RECORD_SECONDS } from '../audio/wavRecorder.js';
 import { submitDrill } from '../api/training.js';
+import {
+  LEVEL_EXPLAINER,
+  LEVEL_PLAIN,
+  levelText,
+  skillPlainName,
+  statusPlain,
+} from '../labels.js';
 
 /**
  * Training page: micro drill list, four-colour mastery matrix, today aggregate.
@@ -148,11 +155,17 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
     onError: onAutoError,
   });
 
+  const skillName = skillPlainName(drill.related_sub_skill);
   return (
     <article className="tp-drill">
       <div className="tp-drill-head">
         <h3>{drill.name}</h3>
-        <span className="tp-level">{drill.scaffold_level}</span>
+        <span
+          className="tp-level"
+          title={LEVEL_PLAIN[drill.scaffold_level] ? LEVEL_PLAIN[drill.scaffold_level].desc : ''}
+        >
+          {levelText(drill.scaffold_level)}
+        </span>
       </div>
       {drill.recommend_reason ? (
         <div className="tp-recommend">
@@ -161,7 +174,10 @@ function DrillCard({ drill, busy, onSubmit, onAutoResult, onAutoError, isDemo })
         </div>
       ) : null}
       <p className="tp-meta">
-        预计 {drill.duration_sec} 秒 · 关联技能 <code>{drill.related_sub_skill}</code>
+        预计 {drill.duration_sec} 秒 · 关联技能{' '}
+        {skillName ? `${skillName}（` : ''}
+        <code>{drill.related_sub_skill}</code>
+        {skillName ? '）' : ''}
       </p>
       {drill.skill_label ? (
         <p className="tp-skill-label">{drill.skill_label}</p>
@@ -224,6 +240,31 @@ export default function TrainingPage({
   const [skills, setSkills] = useState(() => readSkills(data));
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const noticeTimerRef = useRef(null);
+
+  // One toast helper: optional auto-dismiss so a transient status never stays
+  // stuck on screen forever.
+  const showNotice = useCallback((text, autoClearMs = 0) => {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setNotice(text);
+    if (autoClearMs > 0) {
+      noticeTimerRef.current = window.setTimeout(() => {
+        noticeTimerRef.current = null;
+        setNotice('');
+      }, autoClearMs);
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    },
+    [],
+  );
 
   // Re-seed the matrix whenever the parent supplies a fresh response bundle.
   // Notice is intentionally left untouched: a submit/refresh also changes data,
@@ -247,19 +288,23 @@ export default function TrainingPage({
       : '可选进阶任务';
 
   const handleRefresh = async () => {
-    if (!onRefresh) return;
-    setNotice('正在重新读取 /skills…');
+    if (!onRefresh || refreshing) return;
+    setRefreshing(true);
+    showNotice('正在刷新训练的技能…');
     try {
       await onRefresh();
+      showNotice('已刷新训练的技能，下面的内容已按最新数据更新。', 2500);
     } catch (error) {
-      setNotice(error && error.message ? error.message : '读取失败，请稍后重试。');
+      showNotice(error && error.message ? error.message : '刷新失败，请稍后重试。');
+    } finally {
+      setRefreshing(false);
     }
   };
 
   const handleSubmit = async (drillId, passed) => {
     if (!onSubmit) return;
     setBusyId(drillId);
-    setNotice('正在提交本次结果…');
+    showNotice('正在提交本次结果…');
     try {
       const response = await onSubmit(drillId, passed);
       const updated = response && response.skill_state;
@@ -269,9 +314,9 @@ export default function TrainingPage({
       const parts = [];
       if (response && response.reason) parts.push(response.reason);
       if (response && response.degraded === true) parts.push('已降级，降一级再试');
-      setNotice(parts.length > 0 ? parts.join(' ') : '本次结果已提交。');
+      showNotice(parts.length > 0 ? parts.join(' ') : '本次结果已提交。', 4000);
     } catch (error) {
-      setNotice(error && error.message ? error.message : '提交失败，请稍后重试。');
+      showNotice(error && error.message ? error.message : '提交失败，请稍后重试。');
     } finally {
       setBusyId(null);
     }
@@ -293,16 +338,20 @@ export default function TrainingPage({
       const passed = response && response.passed === true;
       const score = response && typeof response.score === 'number' ? `（得分 ${formatScore(response.score)}）` : '';
       const degraded = response && response.degraded === true ? ' 已降级，降一级再试。' : '';
-      setNotice(
+      showNotice(
         `系统自动判定：${passed ? '通过' : '未通过'}${score}。${degraded}`,
+        4000,
       );
     },
-    [onRefresh],
+    [onRefresh, showNotice],
   );
 
-  const handleAutoError = useCallback((message) => {
-    setNotice(message);
-  }, []);
+  const handleAutoError = useCallback(
+    (message) => {
+      showNotice(message);
+    },
+    [showNotice],
+  );
 
   return (
     <main className="tp-page">
@@ -341,7 +390,7 @@ export default function TrainingPage({
                     {drill.skill_label ? (
                       <span className="tp-skill-label">{drill.skill_label}</span>
                     ) : null}
-                    <span className="tp-meta">预计 {drill.duration_sec} 秒 · {drill.scaffold_level}</span>
+                    <span className="tp-meta">预计 {drill.duration_sec} 秒 · {levelText(drill.scaffold_level)}</span>
                     {drill.recommend_reason ? (
                       <span className="tp-recommend-reason">{drill.recommend_reason}</span>
                     ) : null}
@@ -354,7 +403,7 @@ export default function TrainingPage({
                 <h3>{integrationTitle}</h3>
                 <p className="tp-meta">
                   {integrationTask.name} · 预计 {integrationTask.duration_sec} 秒 ·{' '}
-                  {integrationTask.scaffold_level}
+                  {levelText(integrationTask.scaffold_level)}
                 </p>
               </div>
             ) : (
@@ -370,31 +419,43 @@ export default function TrainingPage({
       <section className="tp-card">
         <h2>掌握矩阵</h2>
         {onRefresh ? (
-          <div className="tp-buttons">
-            <button type="button" className="tp-secondary" onClick={handleRefresh}>
-              重新读取 /skills
-            </button>
-          </div>
+          <>
+            <div className="tp-buttons">
+              <button
+                type="button"
+                className="tp-secondary"
+                disabled={refreshing}
+                onClick={handleRefresh}
+              >
+                {refreshing ? '正在刷新…' : '刷新训练的技能'}
+              </button>
+            </div>
+            <p className="tp-refresh-desc">
+              每次练完一项后，系统会根据「是否合格」更新你的技能掌握情况；如果觉得上面的内容没跟着变，点这里手动重新读取你现在要培训的技能和进度。
+            </p>
+          </>
         ) : null}
         {skills.length === 0 ? (
-          <p className="tp-empty">暂无技能状态数据。</p>
+          <p className="tp-empty">还没有技能记录：完成一次演讲测试或练一练下面的训练项，这里就会出现你的掌握情况。</p>
         ) : (
           <div className="tp-matrix">
             {skills.map((item) => {
               const previous = Array.isArray(previousSkills)
                 ? previousSkills.find((entry) => entry.skill_id === item.skill_id)
                 : null;
+              const plainName = skillPlainName(item.skill_id);
               return (
                 <div className={`tp-cell ${cellClass(item.status)}`} key={item.skill_id}>
-                  <strong>{item.skill_id}</strong>
-                  <span className="tp-cell-status">{item.status}</span>
+                  <strong className="tp-cell-name">{plainName || item.skill_id}</strong>
+                  {plainName ? <span className="tp-cell-code">{item.skill_id}</span> : null}
+                  <span className="tp-cell-status">{statusPlain(item.status)}</span>
                   <span className="tp-cell-score">上次得分 {formatScore(item.last_score)}</span>
                   {previous ? (
                     <span className="tp-cell-meta">
-                      上次读取得分 {formatScore(previous.last_score)}
+                      上次刷新的得分 {formatScore(previous.last_score)}
                     </span>
                   ) : null}
-                  <span className="tp-cell-meta">累计 {item.attempts} 次</span>
+                  <span className="tp-cell-meta">累计练了 {item.attempts} 次</span>
                   <span className="tp-cell-meta">下次复习 {item.next_review}</span>
                   <span className="tp-cell-meta">上次练习 {item.last_practiced}</span>
                 </div>
@@ -403,10 +464,8 @@ export default function TrainingPage({
           </div>
         )}
         <p className="tp-legend">
-          四色格子由后端 <code>status</code> 直接驱动：mastered 绿、needs_review 黄；
-          另两色为中性占位，语义名待 Captain 在接口冻结前确认，客户端不推断。
-          <code>last_score</code> 只展示、不计算；点「重新读取 /skills」后同时显示本次与上次读取的原样数值，
-          便于 D4 前后对比，客户端不算差值、不生成结论。
+          格子颜色由系统返回的状态决定：已掌握、需要复习、正在练、还没开始练。分数只做展示、不在这里计算；
+          点「刷新训练的技能」后，会同时显示本次刷新和上一次读到的分数，方便你对比有没有进步。
         </p>
       </section>
 
@@ -431,10 +490,10 @@ export default function TrainingPage({
           </div>
         )}
         <p className="tp-legend">
-          「开始练习录音」录完自动上传 <code>POST /diagnose</code>，再以{' '}
-          <code>auto_judge=true</code> 提交 <code>POST /drills/&#123;drill_id&#125;/submit</code>；
-          通过/未通过由后端根据音频特征与标准样例判定，客户端只读展示返回的 <code>passed</code> 与 <code>score</code>。
-          手动过关/没过折叠为开发调试入口，不作为主流程。
+          {LEVEL_EXPLAINER}
+          <br />
+          点「开始练习录音」录完会自动上传，由系统判断这次是否合格并更新上面的掌握情况（不用你手动打分）。
+          带「为你推荐」的训练项，是根据你最近的问题和掌握情况挑出来的。
         </p>
       </section>
     </main>

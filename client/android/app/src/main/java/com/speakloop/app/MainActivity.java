@@ -11,12 +11,12 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private static final int RECORD_AUDIO_REQUEST_CODE = 1001;
+    private static final int STARTUP_PERMISSIONS_REQUEST_CODE = 1001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        requestRecordAudioPermission();
+        requestStartupPermissions();
     }
 
     // Hardware back first walks the in-app navigation stack (the React app
@@ -34,15 +34,34 @@ public class MainActivity extends BridgeActivity {
         super.onBackPressed();
     }
 
-    // getUserMedia() in the WebView needs the dangerous RECORD_AUDIO permission
-    // granted at runtime on Android 6+. Capacitor does not prompt automatically.
-    private void requestRecordAudioPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
+    // Ask for microphone and camera once at launch. Both are optional for the
+    // app to open: the microphone is needed for recording, the camera only for
+    // the optional visual analysis. If the user declines the camera here,
+    // WebView's getUserMedia() asks again the moment they turn the camera
+    // feature on (Capacitor's BridgeWebChromeClient requests CAMERA at runtime).
+    private void requestStartupPermissions() {
+        boolean needsAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED;
+        boolean needsCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED;
+        if (!needsAudio && !needsCamera) {
+            return;
+        }
+        if (needsAudio && needsCamera) {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA},
+                    STARTUP_PERMISSIONS_REQUEST_CODE);
+        } else if (needsAudio) {
             ActivityCompat.requestPermissions(
                     this,
                     new String[]{Manifest.permission.RECORD_AUDIO},
-                    RECORD_AUDIO_REQUEST_CODE);
+                    STARTUP_PERMISSIONS_REQUEST_CODE);
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.CAMERA},
+                    STARTUP_PERMISSIONS_REQUEST_CODE);
         }
     }
 }

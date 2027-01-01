@@ -297,6 +297,25 @@
   overflow-wrap: anywhere;
 }
 
+.tp-refresh-desc {
+  margin: 8px 0 0;
+  color: var(--tp-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.tp-cell-name {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.tp-cell-code {
+  font-size: 11px;
+  color: var(--tp-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
 .tp-list {
   display: flex;
   flex-direction: column;
