@@ -2,6 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { skillVideoKeyword } from '../labels.js';
 import { parseVideoLink } from '../library/videoLinks.js';
 import {
+  hasNativeVideoPicker,
+  nativeVideoSrc,
+  pickNativeVideo,
+  removeNativeVideo,
+} from '../library/localVideo.js';
+import {
   MAX_LOCAL_VIDEO_BYTES,
   addVideo,
   isValidVideoUrl,
@@ -13,8 +19,10 @@ import {
  * Per-skill example-video library, stored on this device (IndexedDB).
  *
  * Users can save a web link (opened in the system browser) or pick a local
- * video file (kept as a Blob on the device). Two "search online" shortcuts
- * open a video search for this skill's keyword. Nothing is uploaded.
+ * video file. In the Android app the native picker copies the chosen video to
+ * app storage (no size cap) and only its path is recorded; in the browser
+ * preview a small Blob fallback is used. Two "search online" shortcuts open a
+ * video search for this skill's keyword. Nothing is uploaded.
  */
 
 const KIND_LABEL = Object.freeze({
@@ -38,22 +46,25 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
-  const [file, setFile] = useState(null);
+  const [local, setLocal] = useState(null);
   const [playing, setPlaying] = useState(null);
   const [embed, setEmbed] = useState(null);
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
-  const urlInputRef = useRef(null);
+  const localRef = useRef(null);
+  localRef.current = local;
+  const nativePick = hasNativeVideoPicker();
   const linkPreview = useMemo(
-    () => (url && !file ? parseVideoLink(url) : null),
-    [url, file],
+    () => (url && !local ? parseVideoLink(url) : null),
+    [url, local],
   );
 
   const revokePlaying = useCallback(() => {
     const current = playingRef.current;
-    if (current && current.url) {
+    if (current && current.ownUrl && current.url) {
       try {
         URL.revokeObjectURL(current.url);
       } catch (_) {
@@ -82,6 +93,15 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
   }, [skill]);
 
   useEffect(() => () => revokePlaying(), [revokePlaying]);
+  useEffect(
+    () => () => {
+      const pending = localRef.current;
+      if (pending && pending.source === 'native' && pending.path) {
+        removeNativeVideo(pending.path);
+      }
+    },
+    [],
+  );
 
   const handleToggle = () => {
     const next = !open;
@@ -89,32 +109,103 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
     if (next) void load();
   };
 
-  const resetForm = () => {
+  const releaseLocal = (target) => {
+    if (target && target.source === 'native' && target.path) {
+      removeNativeVideo(target.path);
+    }
+  };
+
+  const resetForm = (releasePick = true) => {
+    if (releasePick) releaseLocal(localRef.current);
+    localRef.current = null;
     setTitle('');
     setUrl('');
-    setFile(null);
+    setLocal(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handlePickNative = async () => {
+    if (picking || busy) return;
+    setError('');
+    setPicking(true);
+    try {
+      const result = await pickNativeVideo();
+      if (result && result.ok && result.path) {
+        releaseLocal(localRef.current);
+        localRef.current = {
+          source: 'native',
+          path: result.path,
+          name: result.name || '本地视频',
+          size: Number(result.size) || 0,
+          mime: result.mime || 'video/mp4',
+        };
+        setUrl('');
+        setLocal(localRef.current);
+      } else if (result && result.cancelled) {
+        // Backed out of the system picker: keep the form as it was.
+      } else {
+        setError(
+          result && result.error === 'storage'
+            ? '手机存储空间不足，没能导入这个视频。'
+            : '没能读取这个视频，请换一个再试。',
+        );
+      }
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const handleFileChange = (event) => {
+    const chosen = event.target.files && event.target.files[0];
+    if (!chosen) return;
+    if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setError(`这个视频有 ${formatSize(chosen.size)}，超过网页预览的 ${MAX_VIDEO_MB}MB 上限。`);
+      return;
+    }
+    setError('');
+    releaseLocal(localRef.current);
+    setUrl('');
+    setLocal({
+      source: 'blob',
+      file: chosen,
+      name: chosen.name || '本地视频',
+      size: chosen.size || 0,
+      mime: chosen.type || 'video/mp4',
+    });
+  };
+
+  const handleUrlChange = (value) => {
+    if (value) {
+      releaseLocal(localRef.current);
+      localRef.current = null;
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setLocal(null);
+    }
+    setUrl(value);
+    if (value) setError('');
   };
 
   const handleSave = async () => {
     setError('');
-    if (!file && !isValidVideoUrl(url)) {
+    if (!local && !isValidVideoUrl(url)) {
       setError('粘贴 B 站 / 抖音 / YouTube 的链接或分享文案，或者从手机里选一个视频。');
       return;
     }
-    if (file && file.size > MAX_LOCAL_VIDEO_BYTES) {
-      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(file.size)}）：更大的视频建议改用链接添加。`);
+    if (local && local.source === 'blob' && local.file.size > MAX_LOCAL_VIDEO_BYTES) {
+      setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB（当前 ${formatSize(local.file.size)}）。`);
       return;
     }
     setBusy(true);
     try {
-      await addVideo({ skill, title, file, url });
-      resetForm();
+      await addVideo({ skill, title, local, url });
+      localRef.current = null;
+      resetForm(false);
       setFormOpen(false);
       await load();
     } catch (err) {
       const code = err && err.message ? err.message : '';
-      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB：更大的视频建议改用链接添加。`);
+      if (code === 'FILE_TOO_LARGE') setError(`本机视频不能超过 ${MAX_VIDEO_MB}MB。`);
       else if (code === 'STORE_FAILED') setError('保存失败：本机存储不可用或空间不足。');
       else setError('保存失败，请检查内容后重试。');
     } finally {
@@ -128,15 +219,25 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
       return;
     }
     revokePlaying();
-    if (!video.blob) return;
+    let src = '';
+    let ownUrl = false;
     try {
-      const objectUrl = URL.createObjectURL(video.blob);
-      const next = { id: video.id, url: objectUrl };
-      playingRef.current = next;
-      setPlaying(next);
+      if (video.blob) {
+        src = URL.createObjectURL(video.blob);
+        ownUrl = true;
+      } else if (video.path) {
+        src = nativeVideoSrc(video.path);
+      }
     } catch (_) {
-      setError('这个本地视频无法播放，可能文件已损坏。');
+      src = '';
     }
+    if (!src) {
+      setError('这个本地视频无法播放，可能文件已删除或损坏。');
+      return;
+    }
+    const next = { id: video.id, url: src, ownUrl };
+    playingRef.current = next;
+    setPlaying(next);
   };
 
   const handleRemove = async (id) => {
@@ -294,69 +395,80 @@ export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) 
               <label>
                 粘贴视频链接或分享文案
                 <input
-                  ref={urlInputRef}
                   type="text"
                   inputMode="url"
                   placeholder="例如：【标题】 https://b23.tv/xxxx"
                   value={url}
-                  onChange={(event) => {
-                    setUrl(event.target.value);
-                    if (event.target.value) {
-                      setFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                      setError('');
-                    }
-                  }}
+                  onChange={(event) => handleUrlChange(event.target.value)}
                 />
               </label>
-              {url && !file ? (
+              {url && !local ? (
                 <p className={`lib-link-preview${linkPreview ? '' : ' is-bad'} tp-video-preview`} role="status">
                   {linkPreview
                     ? `已识别：${linkPreview.platformLabel}${linkPreview.videoId ? ` · ${linkPreview.videoId}` : ''}${linkPreview.canEmbed ? ' · 可在软件内播放' : ' · 用浏览器打开'}`
                     : '没找到网址：把含 http:// 或 https:// 的分享文案完整贴进来。'}
                 </p>
               ) : null}
-              <label>
-                或从手机选视频（不超过 {MAX_VIDEO_MB}MB）
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="video/*"
-                  onChange={(event) => {
-                    const chosen = event.target.files && event.target.files[0];
-                    if (!chosen) {
-                      setFile(null);
-                      return;
-                    }
-                    if (chosen.size > MAX_LOCAL_VIDEO_BYTES) {
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                      setFile(null);
-                      setError(`这个视频有 ${formatSize(chosen.size)}，超过 ${MAX_VIDEO_MB}MB。传到视频网站或网盘后，再粘贴网址添加。`);
-                      if (urlInputRef.current) urlInputRef.current.focus();
-                      return;
-                    }
-                    setError('');
-                    setFile(chosen);
-                    setUrl('');
-                  }}
-                />
-              </label>
-              {file ? (
-                <p className="tp-video-meta">
-                  已选：{file.name}（{formatSize(file.size)}）
-                </p>
-              ) : null}
+              {nativePick ? (
+                <div className="tp-video-pick">
+                  <span className="tp-video-pick-label">或从手机选视频</span>
+                  <button
+                    type="button"
+                    className="tp-video-pick-btn"
+                    disabled={picking || busy}
+                    onClick={handlePickNative}
+                  >
+                    {picking ? '正在导入视频…' : local ? '重新选一个视频' : '从手机选视频'}
+                  </button>
+                  {local ? (
+                    <p className="tp-video-meta tp-video-pick-file">
+                      <span>
+                        已选：{local.name}
+                        {local.size ? `（${formatSize(local.size)}）` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="tp-video-pick-clear"
+                        disabled={picking || busy}
+                        onClick={() => {
+                          releaseLocal(localRef.current);
+                          localRef.current = null;
+                          setLocal(null);
+                          setError('');
+                        }}
+                      >
+                        移除
+                      </button>
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <label>
+                  或从手机选视频（网页预览上限 {MAX_VIDEO_MB}MB）
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="video/*"
+                    onChange={handleFileChange}
+                  />
+                </label>
+              )}
               <div className="tp-video-form-actions">
-                <button type="button" className="tp-video-save" disabled={busy} onClick={handleSave}>
+                <button
+                  type="button"
+                  className="tp-video-save"
+                  disabled={busy || picking}
+                  onClick={handleSave}
+                >
                   {busy ? '正在保存…' : '保存'}
                 </button>
                 <button
                   type="button"
                   className="tp-video-cancel"
-                  disabled={busy}
+                  disabled={busy || picking}
                   onClick={() => {
                     setFormOpen(false);
-                    resetForm();
+                    resetForm(true);
                     setError('');
                   }}
                 >

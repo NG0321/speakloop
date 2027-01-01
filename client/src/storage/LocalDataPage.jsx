@@ -61,7 +61,7 @@ export default function LocalDataPage({
             <code>speakloop-account-db</code>：每份报告、录音、抓拍小视频与培养方案。
           </li>
           <li>
-            <code>speakloop-library-db</code>：视频库里的示范视频（链接或本机视频）。
+            <code>speakloop-library-db</code>：视频库里的条目（链接，以及本机视频的记录）；从手机选的本机视频文件另存在 App 私有目录 <code>Android/data/com.speakloop.app/files/Movies/library/</code>。
           </li>
           <li>
             账号头像：本机浏览器存储 <code>speakloop.avatar.v1.*</code>。

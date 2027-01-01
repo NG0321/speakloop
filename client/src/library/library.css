@@ -152,6 +152,56 @@
   padding: 8px;
 }
 
+.lib-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lib-pick-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lib-pick-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lib-pick-btn:disabled {
+  opacity: 0.6;
+}
+
+.lib-form .lib-pick-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.lib-pick-file span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lib-pick-clear {
+  flex: none;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--brand-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .lib-form-actions {
   display: flex;
   gap: 10px;

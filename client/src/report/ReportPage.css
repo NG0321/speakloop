@@ -194,25 +194,75 @@
   word-break: break-word;
 }
 
-.rp-transcript {
-  padding: 12px 14px;
+/* ---------- Collapsible blocks ---------- */
+
+.rp-fold {
   background: #ffffff;
-  border: 1px dashed #c9d5e5;
-  border-radius: 10px;
+  border: 1px solid var(--rp-line);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
-.rp-link {
-  padding: 0;
+.rp-fold-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 12px 16px;
   border: none;
   background: transparent;
-  color: var(--rp-brand);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: underline;
+  color: var(--rp-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rp-fold-title {
+  flex: 0 0 auto;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rp-fold-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--rp-muted);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rp-fold-arrow {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--rp-muted);
+  transition: transform 0.15s ease;
+}
+
+.rp-fold.is-open .rp-fold-arrow {
+  transform: rotate(180deg);
+}
+
+.rp-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.rp-fold-body > .rp-framing {
+  margin: 0;
 }
 
 .rp-transcript-text {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 14px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -265,7 +315,46 @@
   gap: 10px;
 }
 
+.rp-card-toggle {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rp-card-arrow {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--rp-muted);
+  transition: transform 0.15s ease;
+}
+
+.rp-card.is-open .rp-card-arrow {
+  transform: rotate(180deg);
+}
+
+.rp-card-peek {
+  margin: -4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--rp-muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .rp-card-title {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -480,30 +569,7 @@
   transform: rotate(45deg);
 }
 
-.rp-hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--rp-muted);
-  line-height: 1.7;
-}
-
 /* ---------- Next-step training plan ---------- */
-
-.rp-plan {
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid var(--rp-line);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.rp-plan-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-}
 
 .rp-plan-reason {
   margin: 0;
@@ -642,22 +708,6 @@
 
 /* ---------- Skill states ---------- */
 
-.rp-skills {
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid var(--rp-line);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.rp-skills-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 800;
-}
-
 .rp-skill-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -776,24 +826,19 @@
 
 /* ---------- Camera-assisted visual section ---------- */
 
-.rp-visual {
+.rp-visual-off {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--rp-line);
-  background: #ffffff;
+  gap: 6px;
 }
 
-.rp-visual .rp-section-title {
+.rp-visual-off .rp-section-title {
   margin: 0;
 }
 
 .rp-visual-off-note,
 .rp-visual-error,
 .rp-visual-ok,
-.rp-visual-privacy,
 .rp-visual-note {
   margin: 0;
   font-size: 12px;
@@ -1013,26 +1058,22 @@
 /* ---------- Category colour legend + coloured cards / OIS blocks ---------- */
 
 .rp-categories {
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: #ffffff;
   border: 1px solid var(--rp-line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rp-categories-title {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--rp-ink);
 }
 
 .rp-legend {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.rp-legend-gap {
+  flex: 0 0 100%;
+  height: 0;
 }
 
 .rp-legend-chip {
@@ -1078,13 +1119,6 @@
 .rp-legend-visual {
   background: #e7f7ee;
   color: #15803d;
-}
-
-.rp-severity-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--rp-muted);
 }
 
 .rp-card-visual {
@@ -1188,23 +1222,6 @@
 .rp-framing-sub {
   color: #46617f;
   font-size: 11.5px;
-}
-
-.rp-legend-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.rp-legend-title {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #334155;
-}
-
-.rp-legend-title-sev {
-  margin-top: 4px;
 }
 
 .rp-sev-chip {

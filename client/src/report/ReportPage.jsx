@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
-import { ArrowLeftIcon } from '../components/icons.jsx';
+import { ArrowLeftIcon, ChevronIcon } from '../components/icons.jsx';
 import MiniClip from '../visual/MiniClip.jsx';
 import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import {
   LEVEL_EXPLAINER,
   LEVEL_PLAIN,
-  SEVERITY_EXPLAINER,
   SEVERITY_PLAIN,
   levelShort,
   levelText,
@@ -73,12 +72,6 @@ function isVisualItem(item) {
   );
 }
 
-function getVisualTag(item) {
-  const subSkill = item && typeof item.sub_skill === 'string' ? item.sub_skill : '';
-  if (!subSkill.includes('visual')) return null;
-  return { label: '镜头表现' };
-}
-
 // Reference thresholds mirror data/visual_benchmarks.json for the bar marker
 // only; pass/fail is decided by the backend, never by this page.
 const VISUAL_METRIC_META = Object.freeze([
@@ -115,11 +108,35 @@ const FRAMING_NOTE_PLAIN = Object.freeze({
 });
 
 /**
- * Camera-assisted section: local mini clips captured while reading, the local
- * aggregate numbers that were sent to the backend, and the backend's
+ * Collapsible report block. The header row stays visible so the reader sees
+ * what is inside at a glance (title + one-line summary) without every section
+ * being expanded on first paint.
+ */
+function FoldSection({ title, summary = '', defaultOpen = false, className = '', children }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className={`rp-fold${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}>
+      <button
+        type="button"
+        className="rp-fold-head"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="rp-fold-title">{title}</span>
+        <span className="rp-fold-summary">{summary}</span>
+        <ChevronIcon className="rp-fold-arrow" />
+      </button>
+      {open ? <div className="rp-fold-body">{children}</div> : null}
+    </section>
+  );
+}
+
+/**
+ * Camera-assisted block body: local mini clips captured while reading, the
+ * local aggregate numbers that were sent to the backend, and the backend's
  * visual-skill OIS cards. Media never leaves the device.
  */
-function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
+function VisualBody({ metrics, frames, error, items, onReplay }) {
   const hasMetrics = Boolean(metrics && typeof metrics === 'object');
   const frameList = Array.isArray(frames) ? frames : [];
   const hasFrames = frameList.length > 0;
@@ -130,22 +147,8 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
       ? metrics.framing_detected
       : '';
 
-  if (!hasMetrics && !hasFrames && !hasItems && !error) {
-    if (isDemo) return null;
-    return (
-      <section className="rp-visual rp-visual-off">
-        <h2 className="rp-section-title">镜头表现（摄像头辅助）</h2>
-        <p className="rp-visual-off-note">
-          本次没有开启摄像头，所以没有镜头抓拍和镜头表现分析。到「我的 → 软件设置」打开「测试时默认开启摄像头」后再测一次即可。
-        </p>
-      </section>
-    );
-  }
-
   return (
-    <section className="rp-visual">
-      <h2 className="rp-section-title">镜头表现（摄像头辅助）</h2>
-
+    <>
       {error ? (
         <p className="rp-visual-error" role="status">
           摄像头本次未能采集到画面：{error}
@@ -171,9 +174,7 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
 
       {hasFrames ? (
         <>
-          <p className="rp-visual-sub">
-            抓拍到的朗读瞬间（最多 6 段，每段是一段约 1 秒的小视频，多帧取中间值，避免刚好眨眼时判错）
-          </p>
+          <p className="rp-visual-sub">抓拍到的朗读瞬间</p>
           <div className="rp-frames rp-frames-grid" role="list" aria-label="朗读时的镜头小视频与分段对比">
             {frameList.map((frame, index) => {
               const at = Number(frame && frame.atSec);
@@ -220,9 +221,6 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
               );
             })}
           </div>
-          <p className="rp-visual-privacy">
-            小视频与分段数值只保存在这台设备上、只在本页显示，不会上传到服务器。
-          </p>
         </>
       ) : null}
 
@@ -252,25 +250,24 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
             );
           })}
           <p className="rp-visual-note">
-            以上百分比来自本机摄像头采样（采样{' '}
-            {metrics.frames_sampled === undefined ? '—' : metrics.frames_sampled} 帧，分析时长{' '}
-            {Number(metrics.duration_sec || 0).toFixed(1)} 秒），画面不会上传。
+            本机采样 {metrics.frames_sampled === undefined ? '—' : metrics.frames_sampled} 帧 · 分析时长{' '}
+            {Number(metrics.duration_sec || 0).toFixed(1)} 秒 · 画面与抓拍只留在本机
           </p>
         </div>
       ) : null}
 
       {hasItems ? (
         <div className="rp-list">
-          {items.map((item) => (
-            <OisCard key={item.id} item={item} onReplay={onReplay} />
+          {items.map((item, index) => (
+            <OisCard key={item.id} item={item} onReplay={onReplay} defaultOpen={index === 0} />
           ))}
         </div>
       ) : hasMetrics ? (
         <p className="rp-visual-ok" role="status">
-          本次镜头指标都在参考线以内，没有新增镜头建议；可以对照上面的抓拍回看眼神和手势。
+          本次镜头指标都在参考线以内，没有新增镜头建议。
         </p>
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -311,7 +308,6 @@ function ConsistencyBanner({ isDemo, transcript, items, onBack }) {
   return (
     <section className="rp-consistency rp-consistency-ok" role="status">
       <strong>朗读内容与参考稿基本一致</strong>
-      <p>可以继续完成下方的训练建议与培养方案。</p>
     </section>
   );
 }
@@ -320,32 +316,33 @@ function ConsistencyBanner({ isDemo, transcript, items, onBack }) {
 function PlanSection({ plan, planError, onGoTraining }) {
   if (!plan && !planError) {
     return (
-      <section className="rp-plan">
-        <h2 className="rp-plan-title">下一步培养方案</h2>
+      <FoldSection title="下一步培养方案" summary="生成中…" className="rp-fold-plan">
         <p className="rp-plan-hint">
-          <span className="spinner spinner-sm" aria-hidden="true" /> 正在根据本次诊断生成培养方案…
+          <span className="spinner spinner-sm" aria-hidden="true" /> 正在根据本次诊断生成…
         </p>
-      </section>
+      </FoldSection>
     );
   }
   if (planError) {
     return (
-      <section className="rp-plan">
-        <h2 className="rp-plan-title">下一步培养方案</h2>
+      <FoldSection title="下一步培养方案" summary="读取失败" className="rp-fold-plan">
         <p className="rp-plan-hint">培养方案暂未读取到：{planError} 可先到「专业培训」查看今日任务。</p>
         {onGoTraining ? (
           <button type="button" className="btn btn-primary btn-block" onClick={onGoTraining}>
             去专业培训
           </button>
         ) : null}
-      </section>
+      </FoldSection>
     );
   }
   const drills = Array.isArray(plan.drills) ? plan.drills : [];
   const integration = plan.integration_task || null;
   return (
-    <section className="rp-plan">
-      <h2 className="rp-plan-title">下一步培养方案</h2>
+    <FoldSection
+      title="下一步培养方案"
+      summary={drills.length > 0 ? `${drills.length} 个练习` : '暂无练习'}
+      className="rp-fold-plan"
+    >
       {plan.reason ? <p className="rp-plan-reason">{plan.reason}</p> : null}
       {drills.length === 0 ? (
         <p className="rp-plan-hint">今日暂无推荐的微练习。</p>
@@ -399,7 +396,7 @@ function PlanSection({ plan, planError, onGoTraining }) {
           去专业培训开始练习
         </button>
       ) : null}
-    </section>
+    </FoldSection>
   );
 }
 
@@ -431,28 +428,28 @@ function DimensionLegend({ items }) {
   if (active.length === 0) return null;
   const severities = ['high', 'medium', 'low'];
   return (
-    <div className="rp-legend-wrap">
-      <p className="rp-legend-title">① 问题类别（看卡片左上角标签颜色）</p>
-      <div className="rp-legend" aria-label="诊断类别图例">
-        {active.map((cat) => (
-          <span className={`rp-legend-chip rp-legend-${cat.key}`} key={cat.key}>
-            <i aria-hidden="true" />
-            {cat.label} {counts[cat.key]} 条
-          </span>
-        ))}
-      </div>
-      <p className="rp-legend-title rp-legend-title-sev">
-        ② 严重程度（看卡片左边色条和右上角徽章颜色）
-      </p>
-      <div className="rp-legend rp-sev-legend" aria-label="严重程度颜色图例">
-        {severities.map((key) => (
-          <span className={`rp-sev-chip rp-sev-${key}`} key={key}>
-            <i aria-hidden="true" />
-            {SEVERITY_PLAIN[key].short} {key === 'high' ? '（红色 · 优先改）' : key === 'medium' ? '（橙色 · 值得改）' : '（绿色 · 有空再改）'}
-            {' '}{severityCounts[key]} 条
-          </span>
-        ))}
-      </div>
+    <div className="rp-legend" aria-label="诊断类别与严重程度图例">
+      {active.map((cat) => (
+        <span
+          className={`rp-legend-chip rp-legend-${cat.key}`}
+          key={cat.key}
+          title={`${cat.label}类问题`}
+        >
+          <i aria-hidden="true" />
+          {cat.label} {counts[cat.key]}
+        </span>
+      ))}
+      <span className="rp-legend-gap" aria-hidden="true" />
+      {severities.map((key) => (
+        <span
+          className={`rp-sev-chip rp-sev-${key}`}
+          key={key}
+          title={`${SEVERITY_PLAIN[key].short}：${SEVERITY_PLAIN[key].desc}`}
+        >
+          <i aria-hidden="true" />
+          {SEVERITY_PLAIN[key].short} {severityCounts[key]}
+        </span>
+      ))}
     </div>
   );
 }
@@ -461,10 +458,10 @@ function severityKey(value) {
   return ['low', 'medium', 'high'].includes(value) ? value : 'low';
 }
 
-function OisCard({ item, onReplay }) {
+function OisCard({ item, onReplay, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
   const visualItem = isVisualItem(item);
   const dimensionText = visualItem ? '镜头表现' : DIMENSION_LABEL[item.dimension] || '诊断';
-  const visualTag = getVisualTag(item);
   const dimensionKey = visualItem
     ? 'visual'
     : ['pronunciation', 'fluency', 'prosody', 'content'].includes(item.dimension)
@@ -474,18 +471,20 @@ function OisCard({ item, onReplay }) {
   const severityTitle = severityInfo ? severityInfo.desc : '';
 
   return (
-    <article className={`rp-card rp-card-${dimensionKey} rp-card-sev-${severityKey(item.severity)}`}>
-      <div className="rp-card-head">
-        <div className="rp-card-title">
+    <article
+      className={`rp-card rp-card-${dimensionKey} rp-card-sev-${severityKey(item.severity)}${open ? ' is-open' : ''}`}
+    >
+      <button
+        type="button"
+        className="rp-card-head rp-card-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="rp-card-title">
           <span className={`rp-dim rp-dim-${dimensionKey}`}>{dimensionText}</span>
           <code className="rp-dim-en">{item.dimension}</code>
           <span className="rp-time">{formatTimeRange(item.time_range)}</span>
-          {visualTag ? (
-            <span className="rp-visual-tag" aria-label={visualTag.label}>
-              {visualTag.label}
-            </span>
-          ) : null}
-        </div>
+        </span>
         <span
           className={`rp-badge rp-badge-${severityKey(item.severity)}`}
           aria-label={`严重程度 ${item.severity}${severityInfo ? `，${severityInfo.desc}` : ''}`}
@@ -493,41 +492,48 @@ function OisCard({ item, onReplay }) {
         >
           {severityText(item.severity)}
         </span>
-      </div>
+        <ChevronIcon className="rp-card-arrow" />
+      </button>
 
-      <div className="rp-ois">
-        <div className="rp-ois-row rp-ois-row-o">
-          <span className="rp-ois-label">观察 <b>O</b></span>
-          <p className="rp-ois-text">{item.observation}</p>
-        </div>
-        <div className="rp-ois-row rp-ois-row-i">
-          <span className="rp-ois-label">影响 <b>I</b></span>
-          <p className="rp-ois-text">{item.impact}</p>
-        </div>
-        <div className="rp-ois-row rp-ois-row-s">
-          <span className="rp-ois-label">建议 <b>S</b></span>
-          <p className="rp-ois-text">{item.suggestion}</p>
-        </div>
-      </div>
+      {open ? (
+        <>
+          <div className="rp-ois">
+            <div className="rp-ois-row rp-ois-row-o">
+              <span className="rp-ois-label">观察 <b>O</b></span>
+              <p className="rp-ois-text">{item.observation}</p>
+            </div>
+            <div className="rp-ois-row rp-ois-row-i">
+              <span className="rp-ois-label">影响 <b>I</b></span>
+              <p className="rp-ois-text">{item.impact}</p>
+            </div>
+            <div className="rp-ois-row rp-ois-row-s">
+              <span className="rp-ois-label">建议 <b>S</b></span>
+              <p className="rp-ois-text">{item.suggestion}</p>
+            </div>
+          </div>
 
-      <div className="rp-foot">
-        <div className="rp-tags">
-          <span className="rp-tag rp-tag-ref">证据 {item.evidence_ref}</span>
-          <span className="rp-tag">
-            {skillPlainName(item.sub_skill)
-              ? `技能：${skillPlainName(item.sub_skill)}（${item.sub_skill}）`
-              : `技能 ${item.sub_skill}`}
-          </span>
-          <span className="rp-tag" title={LEVEL_PLAIN[item.scaffold_level_required] ? LEVEL_PLAIN[item.scaffold_level_required].desc : ''}>
-            {LEVEL_PLAIN[item.scaffold_level_required]
-              ? `建议台阶：${item.scaffold_level_required} · ${levelShort(item.scaffold_level_required)}`
-              : `台阶 ${item.scaffold_level_required}`}
-          </span>
-        </div>
-        <button type="button" className="rp-replay" onClick={() => onReplay(item)}>
-          重听此处
-        </button>
-      </div>
+          <div className="rp-foot">
+            <div className="rp-tags">
+              <span className="rp-tag rp-tag-ref">证据 {item.evidence_ref}</span>
+              <span className="rp-tag">
+                {skillPlainName(item.sub_skill)
+                  ? `技能：${skillPlainName(item.sub_skill)}（${item.sub_skill}）`
+                  : `技能 ${item.sub_skill}`}
+              </span>
+              <span className="rp-tag" title={LEVEL_PLAIN[item.scaffold_level_required] ? LEVEL_PLAIN[item.scaffold_level_required].desc : ''}>
+                {LEVEL_PLAIN[item.scaffold_level_required]
+                  ? `建议台阶：${item.scaffold_level_required} · ${levelShort(item.scaffold_level_required)}`
+                  : `台阶 ${item.scaffold_level_required}`}
+              </span>
+            </div>
+            <button type="button" className="rp-replay" onClick={() => onReplay(item)}>
+              重听此处
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="rp-card-peek">{item.observation}</p>
+      )}
     </article>
   );
 }
@@ -550,8 +556,6 @@ export default function ReportPage({
   onGoTraining,
 }) {
   const [replayMessage, setReplayMessage] = useState('');
-  const [showTranscript, setShowTranscript] = useState(false);
-  const [showRawJson, setShowRawJson] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef(null);
 
@@ -604,6 +608,17 @@ export default function ReportPage({
   const visualItems = items.filter(isVisualItem);
   const otherItems = items.filter((item) => !isVisualItem(item));
   const skillStates = data && Array.isArray(data.skill_states) ? data.skill_states : [];
+  const frameList = Array.isArray(visualFrames) ? visualFrames : [];
+  const hasVisualData =
+    Boolean(visualMetrics) || frameList.length > 0 || visualItems.length > 0 || Boolean(visualError);
+  const visualSummary = [
+    frameList.length > 0 ? `抓拍 ${frameList.length} 段` : '',
+    visualItems.length > 0 ? `${visualItems.length} 条建议` : '',
+    visualError && !frameList.length && !visualItems.length ? '未采集到画面' : '',
+    !visualError && visualMetrics && !visualItems.length && !frameList.length ? '指标正常' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const durationSec = sessionMeta ? sessionMeta.duration_sec : null;
   const anxietyBefore = sessionMeta ? sessionMeta.anxiety_before : null;
   const overallLevel = data ? data.overall_scaffold_level : null;
@@ -638,12 +653,12 @@ export default function ReportPage({
         </div>
       ) : null}
       {!isDemo && savedToAccount ? (
-        <p className="rp-save-ok">已保存在本机 · 录音和抓拍都在这台设备上</p>
+        <p className="rp-save-ok">已保存在本机</p>
       ) : null}
 
       {!isDemo && onOpenStorage ? (
         <button type="button" className="rp-storage-link" onClick={onOpenStorage}>
-          这份报告的录音和抓拍存在哪？打开「本机数据」→
+          录音和抓拍存在哪？看本机数据 →
         </button>
       ) : null}
 
@@ -677,34 +692,35 @@ export default function ReportPage({
       </section>
 
       {items.length > 0 ? (
-        <section className="rp-categories" aria-label="诊断分类与优先级说明">
-          <p className="rp-categories-title">颜色怎么看：左边看「问题类别」，右边看「严重程度」</p>
+        <section className="rp-categories" aria-label="诊断类别与严重程度图例">
           <DimensionLegend items={items} />
-          <p className="rp-severity-note">{SEVERITY_EXPLAINER}</p>
         </section>
       ) : null}
 
       {transcript && transcript.full_text && !isDemo ? (
-        <section className="rp-transcript">
-          <button
-            type="button"
-            className="rp-link"
-            onClick={() => setShowTranscript((value) => !value)}
-          >
-            {showTranscript ? '收起逐字稿' : '查看逐字稿'}
-          </button>
-          {showTranscript ? <p className="rp-transcript-text">{transcript.full_text}</p> : null}
-        </section>
+        <FoldSection title="逐字稿" summary={`${transcript.full_text.length} 字`} className="rp-fold-transcript">
+          <p className="rp-transcript-text">{transcript.full_text}</p>
+        </FoldSection>
       ) : null}
 
-      <VisualSection
-        metrics={visualMetrics}
-        frames={visualFrames || []}
-        error={visualError || ''}
-        items={visualItems}
-        isDemo={isDemo}
-        onReplay={handleReplay}
-      />
+      {hasVisualData ? (
+        <FoldSection title="镜头表现" summary={visualSummary} className="rp-fold-visual">
+          <VisualBody
+            metrics={visualMetrics}
+            frames={frameList}
+            error={visualError || ''}
+            items={visualItems}
+            onReplay={handleReplay}
+          />
+        </FoldSection>
+      ) : !isDemo ? (
+        <section className="rp-visual-off">
+          <h2 className="rp-section-title">镜头表现</h2>
+          <p className="rp-visual-off-note">
+            本次没有开启摄像头。到「我的 → 软件设置」打开「测试时默认开启摄像头」后再测一次即可。
+          </p>
+        </section>
+      ) : null}
 
       {otherItems.length > 0 || visualItems.length === 0 ? (
         <>
@@ -719,8 +735,8 @@ export default function ReportPage({
             </section>
           ) : (
             <div className="rp-list">
-              {otherItems.map((item) => (
-                <OisCard key={item.id} item={item} onReplay={handleReplay} />
+              {otherItems.map((item, index) => (
+                <OisCard key={item.id} item={item} onReplay={handleReplay} defaultOpen={index === 0} />
               ))}
             </div>
           )}
@@ -732,8 +748,7 @@ export default function ReportPage({
       ) : null}
 
       {skillStates.length > 0 ? (
-        <section className="rp-skills">
-          <h2 className="rp-skills-title">本次技能状态</h2>
+        <FoldSection title="本次技能状态" summary={`${skillStates.length} 项`} className="rp-fold-skills">
           <div className="rp-skill-list">
             {skillStates.map((state) => {
               const plainName = skillPlainName(state.skill_id);
@@ -752,7 +767,7 @@ export default function ReportPage({
               );
             })}
           </div>
-        </section>
+        </FoldSection>
       ) : null}
 
       {audioUrl ? (
@@ -784,15 +799,6 @@ export default function ReportPage({
           <pre className="rp-json-pre">{JSON.stringify(data, null, 2)}</pre>
         </details>
       ) : null}
-
-      <p className="rp-hint">
-        卡片按返回顺序展示，内容只读。
-        {audioUrl
-          ? '「重听此处」从对应秒数播放你刚才的本地录音。'
-          : isDemo
-            ? '演示数据没有真实录音。'
-            : '本次没有可回放的本地录音。'}
-      </p>
     </main>
   );
 }

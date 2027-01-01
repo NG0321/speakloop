@@ -8,12 +8,15 @@
  */
 
 import { parseVideoLink } from '../library/videoLinks.js';
+import { removeNativeVideo } from '../library/localVideo.js';
 
 const DB_NAME = 'speakloop-library-db';
 const DB_VERSION = 1;
 const STORE = 'videos';
 let dbPromise = null;
 
+// Fallback browser path only: an IndexedDB blob copy is capped. In the Android
+// app the native bridge copies the picked video to app storage, with no cap.
 export const MAX_LOCAL_VIDEO_BYTES = 120 * 1024 * 1024;
 
 function openDb() {
@@ -86,26 +89,48 @@ export async function listAllVideos() {
 }
 
 /**
- * Add one entry. `file` (a File/Blob) takes priority over `url`; when both are
- * missing the promise rejects with a readable English code.
+ * Add one entry. A local video wins over a link:
+ * - `local.source === 'native'`: the file already sits in app storage and only
+ *   its path + metadata are recorded;
+ * - `local.source === 'blob'` or a `file`: browser fallback, stored as a Blob.
+ * When nothing usable is given the promise rejects with a readable code.
  */
-export async function addVideo({ skill, title, note = '', file = null, url = '' }) {
+export async function addVideo({ skill, title, note = '', file = null, url = '', local = null }) {
   if (!skill) throw new Error('SKILL_REQUIRED');
   const cleanTitle = String(title || '').trim();
+  const native = local && local.source === 'native' && local.path ? local : null;
+  const blobFile = file || (local && local.source === 'blob' ? local.file : null);
   let record;
-  if (file) {
-    if (file.size > MAX_LOCAL_VIDEO_BYTES) throw new Error('FILE_TOO_LARGE');
+  if (native) {
     record = {
       id: `vid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       skill,
-      title: cleanTitle || String(file.name || '本地视频').replace(/\.[^.]+$/, ''),
+      title: cleanTitle || String(native.name || '本地视频').replace(/\.[^.]+$/, '') || '本地视频',
       note: String(note || '').trim(),
       kind: 'file',
+      storage: 'native',
+      path: native.path,
       url: '',
-      blob: file,
-      fileName: file.name || '',
-      mime: file.type || 'video/mp4',
-      size: file.size || 0,
+      blob: null,
+      fileName: native.name || '',
+      mime: native.mime || 'video/mp4',
+      size: Number(native.size) || 0,
+      createdAt: Date.now(),
+    };
+  } else if (blobFile) {
+    if (blobFile.size > MAX_LOCAL_VIDEO_BYTES) throw new Error('FILE_TOO_LARGE');
+    record = {
+      id: `vid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      skill,
+      title: cleanTitle || String(blobFile.name || '本地视频').replace(/\.[^.]+$/, '') || '本地视频',
+      note: String(note || '').trim(),
+      kind: 'file',
+      storage: 'blob',
+      url: '',
+      blob: blobFile,
+      fileName: blobFile.name || '',
+      mime: blobFile.type || 'video/mp4',
+      size: blobFile.size || 0,
       createdAt: Date.now(),
     };
   } else {
@@ -148,12 +173,23 @@ export async function removeVideo(id) {
   if (!id) return false;
   try {
     const db = await openDb();
-    return await new Promise((resolve, reject) => {
+    const removed = await new Promise((resolve) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(id);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => reject(tx.error);
+      const store = tx.objectStore(STORE);
+      let row = null;
+      const request = store.get(id);
+      request.onsuccess = () => {
+        row = request.result || null;
+        store.delete(id);
+      };
+      request.onerror = () => {
+        row = null;
+      };
+      tx.oncomplete = () => resolve(row);
+      tx.onerror = () => resolve(row);
     });
+    if (removed && removed.path) removeNativeVideo(removed.path);
+    return true;
   } catch (_) {
     return false;
   }

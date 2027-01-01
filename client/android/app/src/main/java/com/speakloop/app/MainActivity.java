@@ -1,11 +1,19 @@
 package com.speakloop.app;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.OpenableColumns;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
+import android.webkit.MimeTypeMap;
 import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
@@ -15,10 +23,13 @@ import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import com.getcapacitor.BridgeActivity;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Random;
 
 public class MainActivity extends BridgeActivity {
     private static final String TAG = "SpeakLoop";
@@ -26,7 +37,9 @@ public class MainActivity extends BridgeActivity {
     private static final int BACKEND_PORT = 8765;
     private static final int STARTUP_PERMISSIONS_REQUEST_CODE = 1001;
     private static final int ALBUM_PERMISSION_REQUEST_CODE = 1002;
+    private static final int VIDEO_PICK_REQUEST_CODE = 1003;
     private volatile String backendState = "starting";
+    private volatile boolean videoPickPending = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -112,7 +125,210 @@ public class MainActivity extends BridgeActivity {
         if (bridge != null && bridge.getWebView() != null) {
             bridge.getWebView().addJavascriptInterface(new AlbumPermissionBridge(), "SpeakLoopAlbum");
             bridge.getWebView().addJavascriptInterface(new BackendStatusBridge(), "SpeakLoopBackend");
+            bridge.getWebView().addJavascriptInterface(new VideoLibraryBridge(), "SpeakLoopVideo");
         }
+    }
+
+    // Local example videos: the system picker returns a temporary content://
+    // URI, so we copy the chosen video into the app's own files directory right
+    // away (no size limit, no second copy in IndexedDB) and hand the absolute
+    // path back to the page. The page then plays it through Capacitor's
+    // /_capacitor_file_/ route. Removing a saved entry deletes the copy.
+    private class VideoLibraryBridge {
+        @JavascriptInterface
+        public void pick() {
+            runOnUiThread(() -> startVideoPick());
+        }
+
+        @JavascriptInterface
+        public boolean remove(String path) {
+            if (path == null || path.isEmpty()) {
+                return false;
+            }
+            try {
+                File root = videoLibraryDir();
+                File target = new File(path).getCanonicalFile();
+                String rootPath = root.getCanonicalPath();
+                if (!target.getPath().startsWith(rootPath + File.separator)) {
+                    return false;
+                }
+                return target.delete();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    private File videoLibraryDir() {
+        File base = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        if (base == null) {
+            base = getFilesDir();
+        }
+        File dir = new File(base, "library");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    private void startVideoPick() {
+        if (videoPickPending) {
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("video/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            videoPickPending = true;
+            startActivityForResult(Intent.createChooser(intent, "选择视频"), VIDEO_PICK_REQUEST_CODE);
+        } catch (ActivityNotFoundException e) {
+            videoPickPending = false;
+            notifyVideoPick(false, "no_picker");
+        } catch (Exception e) {
+            videoPickPending = false;
+            notifyVideoPick(false, "pick_failed");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == VIDEO_PICK_REQUEST_CODE) {
+            videoPickPending = false;
+            handleVideoPickResult(resultCode, data);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    private void handleVideoPickResult(int resultCode, Intent data) {
+        Uri source = null;
+        if (resultCode == Activity.RESULT_OK && data != null) {
+            source = data.getData();
+            if (source == null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                source = data.getClipData().getItemAt(0).getUri();
+            }
+        }
+        if (source == null) {
+            JSONObject payload = new JSONObject();
+            try {
+                payload.put("ok", false);
+                payload.put("cancelled", true);
+            } catch (Exception ignored) {
+                // JSONObject.put only throws on non-string keys, which cannot happen here.
+            }
+            notifyVideoPickJson(payload.toString());
+            return;
+        }
+        final Uri uri = source;
+        Thread worker = new Thread(() -> copyPickedVideo(uri), "speakloop-video-copy");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void copyPickedVideo(Uri uri) {
+        File target = null;
+        try {
+            String mime = getContentResolver().getType(uri);
+            String displayName = queryDisplayName(uri);
+            String ext = mime != null ? MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) : null;
+            if (ext == null || ext.isEmpty()) {
+                ext = "mp4";
+            }
+            File dir = videoLibraryDir();
+            if (!dir.exists() && !dir.mkdirs()) {
+                notifyVideoPick(false, "storage");
+                return;
+            }
+            long stamp = System.currentTimeMillis();
+            int salt = 1000 + new Random().nextInt(9000);
+            target = new File(dir, "lib-" + stamp + "-" + salt + "." + ext);
+            InputStream opened = getContentResolver().openInputStream(uri);
+            if (opened == null) {
+                notifyVideoPick(false, "read_failed");
+                return;
+            }
+            long total = 0;
+            try (InputStream input = opened; OutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[128 * 1024];
+                int read;
+                while ((read = input.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                    total += read;
+                }
+            }
+            if (total <= 0) {
+                target.delete();
+                notifyVideoPick(false, "read_failed");
+                return;
+            }
+            JSONObject payload = new JSONObject();
+            payload.put("ok", true);
+            payload.put("path", target.getAbsolutePath());
+            payload.put("name", displayName != null && !displayName.isEmpty() ? displayName : target.getName());
+            payload.put("size", total);
+            payload.put("mime", mime != null ? mime : "video/mp4");
+            notifyVideoPickJson(payload.toString());
+        } catch (Throwable e) {
+            if (target != null) {
+                target.delete();
+            }
+            Log.e(TAG, "Failed to import picked video", e);
+            notifyVideoPick(false, "read_failed");
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        Cursor cursor = null;
+        try {
+            cursor = getContentResolver().query(
+                    uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) {
+                    return cursor.getString(index);
+                }
+            }
+        } catch (Exception ignored) {
+            // Display name is optional; the generated file name is used instead.
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return null;
+    }
+
+    private void notifyVideoPick(boolean ok, String error) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("ok", ok);
+            if (error != null) {
+                payload.put("error", error);
+            }
+            notifyVideoPickJson(payload.toString());
+        } catch (Exception ignored) {
+            // Never crash the UI thread while reporting a picker failure.
+        }
+    }
+
+    private void notifyVideoPickJson(String json) {
+        if (bridge == null) {
+            return;
+        }
+        final WebView webView = bridge.getWebView();
+        if (webView == null) {
+            return;
+        }
+        final String script =
+                "window.__speakloopVideoPicked && window.__speakloopVideoPicked((" + json + "));";
+        runOnUiThread(() -> {
+            try {
+                webView.evaluateJavascript(script, null);
+            } catch (Exception ignored) {
+                // WebView may already be destroyed when the copy finishes.
+            }
+        });
     }
 
     // Lets the WebView surface real Python startup errors and ask for a restart
