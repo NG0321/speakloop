@@ -13,3 +13,6 @@ __pycache__/
 
 # WorkBuddy workspace data
 .workbuddy/
+
+# Generated on-device backend bundle (copied by Gradle preBuild)
+client/android/app/src/main/assets/speakloop_backend/

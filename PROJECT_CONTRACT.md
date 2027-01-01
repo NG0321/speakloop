@@ -286,3 +286,4 @@ POST /diagnose 采用 multipart/form-data 上传音频，服务端负责转写�
 | v1.1 | 补齐四个缺口：(1) SkillState 扩展 status/last_score；(2) SessionMeta 扩展 anxiety_before/after；(3) api.md 新增四个训练端点；(4) ScenarioParams 增加 reaction_style 为 v1.1 扩展说明。 |
 | v1.2 | 按第 4 节统一重构：DiagnosisResult 五字段、DiagnosisItem 十字段、dimension 四值、severity 枚举、Word/Transcript/SkillState/SessionMeta 字段对齐；目录结构基准改为 pipeline/main/client/data/docs；明确四人团队。 |
 | v1.3 | POST /diagnose 统一为音频上传方案；错误码 400/422 边界明确；字段名 scenario 统一为 scenario_params。 |
+| v1.4 | APK 内嵌离线诊断引擎（Chaquopy）：后端源码、FastAPI/uvicorn/Pydantic v2、全部契约字段与 OIS 规则完全不变，仅将手机内嵌 Python 运行时从 3.11 调整为 3.13。理由：Android 平台可用的 pydantic-core 预编译原生 wheel 为 cp313（cp311 无现成 Android wheel，本机亦无 NDK/Rust 工具链交叉编译）；兼容方案：云端/本机独立部署仍用 Python 3.11，两端共用同一份 `backend/app` 源码，API 与 schema 零改动。 |

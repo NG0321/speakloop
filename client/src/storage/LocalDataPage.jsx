@@ -72,13 +72,12 @@ export default function LocalDataPage({
           <code>/data/data/com.speakloop.app/app_webview/IndexedDB/</code>
         </div>
         <p className="ld-note">
-          诊断时只会把录音发送给后端生成报告；镜头画面从不上传，发给后端的只有眼神、手势等百分比数值。
+          诊断评分由软件内置的 Python 服务在这台手机上完成，录音和镜头画面都不上传到外部服务器；只有眼神、手势等聚合百分比数值会传给本机评分引擎。
           所以这里提供软件内的直接查看入口，不用去找系统文件夹。
         </p>
         {!loggedIn ? (
           <div className="ld-login-note">
             <span>当前未登录：本次会话的报告只保存在内存里，关闭应用后会丢失；登录后才会写入上面的本机账号数据库。</span>
-            {onOpenLogin ? <button type="button" onClick={onOpenLogin}>去登录</button> : null}
           </div>
         ) : null}
       </section>

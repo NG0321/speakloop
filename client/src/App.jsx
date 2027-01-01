@@ -29,14 +29,12 @@ import RecordPage from './record/RecordPage.jsx';
 import TeleprompterPage from './record/TeleprompterPage.jsx';
 import ReportsTab from './reports/ReportsTab.jsx';
 import MePage from './me/MePage.jsx';
-import LoginPage from './account/LoginPage.jsx';
 import VideoLibraryPage from './library/VideoLibraryPage.jsx';
 import LocalDataPage from './storage/LocalDataPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
 import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
-import { fetchMe, isLocalToken } from './api/auth.js';
 import {
   listAccountReports,
   patchAccountReport,
@@ -58,6 +56,7 @@ function upsertSkillItem(items, updated) {
 // Guests use sess-0001; a signed-in account uses sess-<user_id> so backend
 // skill state and history stay per account while the container is alive.
 const GUEST_SESSION_ID = 'sess-0001';
+const LOCAL_ACCOUNT_KEY = 'local-device';
 const AUTH_STORAGE_KEY = 'speakloop.auth.v1';
 const DEFAULT_REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
 const ROOT_ROUTE = { name: 'record' };
@@ -171,11 +170,8 @@ export default function App() {
   // Skill filter used when the video platform is opened from a drill card.
   const [librarySkill, setLibrarySkill] = useState(null);
 
-  // ---- Account state: signed-in user profile + token stored on this device
-  const [user, setUser] = useState(null);
-  const userRef = useRef(null);
-  userRef.current = user;
-  const sessionId = user ? sessionIdFor(user) : GUEST_SESSION_ID;
+  // ---- Contract section 9: anonymous session id; no login required.
+  const sessionId = GUEST_SESSION_ID;
   const sessionIdRef = useRef(sessionId);
   sessionIdRef.current = sessionId;
 
@@ -235,11 +231,8 @@ export default function App() {
     }, 100);
   }, [clearTimer]);
 
-  // ---- Account: restore a saved login, validate it, load that account's
-  // locally stored reports/media, and migrate guest reports on sign-in.
-  const openLogin = useCallback(() => {
-    navigate({ name: 'login' });
-  }, [navigate]);
+  // ---- On-device storage: every report, audio blob and captured frame is
+  // saved in IndexedDB under one fixed local key; no account is required.
 
   // Jump to the on-device data explanation page.
   const openStorage = useCallback(() => {
@@ -261,8 +254,7 @@ export default function App() {
     setReports((prev) =>
       prev.map((item) => (item.id === reportId ? { ...item, ...patch } : item)),
     );
-    const account = userRef.current;
-    if (account) void patchAccountReport(reportId, patch);
+    void patchAccountReport(reportId, patch);
   }, []);
 
   // ---- Fetch the backend's next-step plan after a successful diagnosis.
@@ -276,15 +268,15 @@ export default function App() {
     [applyReportPatch],
   );
 
-  const loadAccountReports = useCallback(async (account, mergeWith = []) => {
-    const stored = await listAccountReports(account.user_id);
+  const loadAccountReports = useCallback(async (userKey, mergeWith = []) => {
+    const stored = await listAccountReports(userKey);
     const storedIds = new Set(stored.map((item) => item.id));
-    // Guest / memory-only reports from this session move into the account.
+    // Memory-only reports from this session move into local persistence.
     const toMigrate = (mergeWith || []).filter(
       (item) => item && !item.isDemo && !item.persisted && !storedIds.has(item.id),
     );
     for (const entry of toMigrate) {
-      await saveAccountReport(recordFromEntry(entry, account.user_id));
+      await saveAccountReport(recordFromEntry(entry, userKey));
     }
     const persisted = stored.map(entryFromRecord);
     const migrated = toMigrate.map((entry) => ({ ...entry, persisted: true }));
@@ -292,55 +284,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const saved = readStoredAuth();
-    if (!saved) return;
-    setUser({ ...saved.user, token: saved.token });
-    // Device-local demo accounts have no server session to re-validate.
-    if (isLocalToken(saved.token)) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await fetchMe(saved.token);
-        if (cancelled || !me || !me.user) return;
-        writeStoredAuth({ token: saved.token, user: me.user });
-        setUser((current) =>
-          current && current.user_id === me.user.user_id
-            ? { ...current, ...me.user, token: saved.token }
-            : current,
-        );
-      } catch (error) {
-        // 401 means the token is no longer valid; a network error keeps the
-        // cached profile so the app remains usable offline.
-        if (!cancelled && error && error.status === 401) {
-          writeStoredAuth(null);
-          setUser(null);
-          const before = reportsRef.current;
-          for (const item of before) {
-            if (item && item.persisted && item.audioUrl) {
-              try {
-                URL.revokeObjectURL(item.audioUrl);
-              } catch (_) {
-                /* already revoked */
-              }
-            }
-          }
-          setReports((prev) => prev.filter((item) => !item.persisted));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const accountKey = user ? user.user_id : null;
-  useEffect(() => {
-    if (!accountKey) return undefined;
+    // Clear any stale remote-login credentials from an earlier build.
+    writeStoredAuth(null);
     let cancelled = false;
     setAccountLoading(true);
     (async () => {
       try {
-        const entries = await loadAccountReports(userRef.current, reportsRef.current);
+        const entries = await loadAccountReports(LOCAL_ACCOUNT_KEY, reportsRef.current);
         if (cancelled) return;
         const keepUrls = new Set(entries.map((item) => item.audioUrl).filter(Boolean));
         for (const old of reportsRef.current) {
@@ -353,10 +303,6 @@ export default function App() {
           }
         }
         setReports(entries);
-        setTrainingData(null);
-        setTrainingIsDemo(false);
-        setPreviousSkills(null);
-        setTrainingError('');
       } finally {
         if (!cancelled) setAccountLoading(false);
       }
@@ -364,45 +310,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [accountKey, loadAccountReports]);
-
-  const handleLoggedIn = useCallback(
-    async (token, profile) => {
-      const nextUser = { ...profile, token };
-      writeStoredAuth({ token, user: profile });
-      setUser(nextUser);
-      // Return to the page that opened the login screen (history back keeps
-      // the hardware back stack consistent); fall back to the Me tab.
-      if (routeRef.current && routeRef.current.name === 'login') {
-        back();
-      }
-    },
-    [back],
-  );
-
-  const handleLogout = useCallback(() => {
-    writeStoredAuth(null);
-    setUser(null);
-    setTrainingData(null);
-    setTrainingIsDemo(false);
-    setPreviousSkills(null);
-    setTrainingError('');
-    const before = reportsRef.current;
-    for (const item of before) {
-      if (item && item.persisted && item.audioUrl) {
-        try {
-          URL.revokeObjectURL(item.audioUrl);
-        } catch (_) {
-          /* already revoked */
-        }
-      }
-    }
-    setReports((prev) => prev.filter((item) => !item.persisted));
-    const current = routeRef.current;
-    if (current && (current.name === 'report' || current.name === 'training' || current.name === 'reports')) {
-      navigate({ name: 'me' }, { replace: true });
-    }
-  }, [navigate]);
+  }, [loadAccountReports]);
 
   const upload = useCallback(
     async (blob) => {
@@ -433,7 +341,6 @@ export default function App() {
         logDiagnosisResult(payload);
 
         const reportId = `report-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const account = userRef.current;
         const entry = {
           id: reportId,
           createdAt: Date.now(),
@@ -447,12 +354,10 @@ export default function App() {
           plan: null,
           planError: '',
           isDemo: false,
-          persisted: Boolean(account),
+          persisted: true,
         };
-        if (account) {
-          // Saved on this device under the signed-in account (IndexedDB).
-          void saveAccountReport(recordFromEntry(entry, account.user_id));
-        }
+        // Saved on this device in IndexedDB (audio, frames and report).
+        void saveAccountReport(recordFromEntry(entry, LOCAL_ACCOUNT_KEY));
         setReports((prev) => [entry, ...prev]);
         setPendingBlob(null);
         pendingVisualRef.current = null;
@@ -1010,7 +915,7 @@ export default function App() {
         {route.name === 'reports' ? (
           <ReportsTab
             reports={reports}
-            loggedIn={Boolean(user)}
+            loggedIn
             onOpen={openReportById}
             onStartTest={() => goTab('record')}
             onOpenStorage={openStorage}
@@ -1028,23 +933,19 @@ export default function App() {
         {route.name === 'storage' ? (
           <LocalDataPage
             reports={reports}
-            loggedIn={Boolean(user)}
+            loggedIn
             onBack={back}
             onOpenReport={openReportById}
-            onOpenLogin={openLogin}
             onOpenLibrary={() => goTab('library')}
           />
         ) : null}
 
         {route.name === 'me' ? (
           <MePage
-            user={user}
             reportCount={reports.length}
             latestOverall={
               reports[0] && reports[0].data ? reports[0].data.overall_scaffold_level : null
             }
-            onOpenLogin={openLogin}
-            onLogout={handleLogout}
             cameraEnabled={visualEnabled}
             onCameraToggle={(value) => visual.setCameraPreference(value)}
             onOpenDemoReport={() => openDemoReport(MOCK_DIAGNOSIS_RESULT)}
@@ -1053,12 +954,8 @@ export default function App() {
             onOpenDemoTrainingLow={() => openTrainingDemo(MOCK_TRAINING_DATA_LOW)}
             onOpenStorage={openStorage}
             onOpenLibrary={() => openLibrary(null)}
-            userKey={user ? user.user_id : 'guest'}
+            userKey={LOCAL_ACCOUNT_KEY}
           />
-        ) : null}
-
-        {route.name === 'login' ? (
-          <LoginPage onBack={back} onLoggedIn={handleLoggedIn} />
         ) : null}
 
         {route.name === 'report' ? (
@@ -1073,9 +970,8 @@ export default function App() {
               visualFrames={activeReport.frames || []}
               visualError={activeReport.visualError || ''}
               savedToAccount={Boolean(activeReport.persisted)}
-              loggedIn={Boolean(user)}
+              loggedIn
               createdAt={activeReport.createdAt || null}
-              onOpenLogin={openLogin}
               onOpenStorage={openStorage}
               onBack={back}
               onGoTraining={() => goTab('training')}
@@ -1084,7 +980,7 @@ export default function App() {
             <main className="tab-page">
               <div className="state-card" role="status">
                 <span className="spinner" aria-hidden="true" />
-                <strong>正在载入账号里的报告…</strong>
+                <strong>正在载入本机报告…</strong>
               </div>
             </main>
           ) : (

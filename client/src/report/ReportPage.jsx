@@ -554,15 +554,10 @@ export default function ReportPage({
               ? '这份报告还没有保存到你的账号。'
               : '当前未登录：这份报告和录音只保存在内存中，关闭应用后会丢失。登录后可把录音、镜头抓拍和报告保存到本人账号。'}
           </span>
-          {!loggedIn && onOpenLogin ? (
-            <button type="button" onClick={onOpenLogin}>
-              去登录
-            </button>
-          ) : null}
         </div>
       ) : null}
       {!isDemo && savedToAccount ? (
-        <p className="rp-save-ok">已保存到本人账号（录音、镜头抓拍与报告仅保存在本机）</p>
+        <p className="rp-save-ok">已保存到本机（录音、镜头抓拍与报告都保存在这台设备）</p>
       ) : null}
 
       {!isDemo && onOpenStorage ? (

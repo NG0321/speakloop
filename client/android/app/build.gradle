@@ -1,4 +1,21 @@
 apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+// Embedded offline backend runtime: the same Python FastAPI service runs
+// inside the app and serves the WebView over the loopback interface.
+chaquopy {
+    defaultConfig {
+        version "3.13"
+        pip {
+            // Prebuilt Android wheels for the Rust extension pydantic-core.
+            options "--find-links", file("${projectDir}/wheels").absolutePath
+            install "fastapi>=0.110,<1.0"
+            install "uvicorn>=0.27,<1.0"
+            // Pinned to match the bundled pydantic-core Android wheel.
+            install "pydantic==2.12.0"
+        }
+    }
+}
 
 android {
     namespace "com.speakloop.app"
@@ -10,6 +27,9 @@ android {
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -52,3 +72,23 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Bundle the exact Python backend sources into assets so the app can run
+// the contract diagnosis pipeline entirely on-device.
+def speakloopRepoRoot = file("${projectDir}/../../..").canonicalFile
+
+task copyOfflineBackend(type: Copy) {
+    from("${speakloopRepoRoot}/backend/app") {
+        include "**/*.py"
+    }
+    into "src/main/assets/speakloop_backend/backend/app"
+}
+
+task copyOfflineData(type: Copy) {
+    from("${speakloopRepoRoot}/data") {
+        include "micro_drills.json"
+    }
+    into "src/main/assets/speakloop_backend/data"
+}
+
+preBuild.dependsOn copyOfflineBackend, copyOfflineData

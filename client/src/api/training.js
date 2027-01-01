@@ -22,9 +22,10 @@ export function describeTrainingError(error) {
 }
 
 // Backend root resolved at call time (build default or in-app override).
-import { getApiBase } from './config.js';
+import { getApiBase, waitForLocalBackend } from './config.js';
 
 async function requestJson(path, options) {
+  await waitForLocalBackend();
   const response = await fetch(`${getApiBase()}${path}`, options);
   const payload = await response.json().catch(() => null);
   if (!response.ok) {

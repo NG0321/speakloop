@@ -44,7 +44,7 @@ export default function ReportsTab({
           <p>
             完成一次演讲测试后，报告会自动出现在这里。
             {loggedIn
-              ? '报告、录音和镜头抓拍会保存到你的账号下。'
+              ? '报告、录音和镜头抓拍会保存在这台设备上。'
               : '登录后，报告、录音和镜头抓拍会保存到你的账号下。'}
           </p>
           <button type="button" className="btn btn-primary" onClick={onStartTest}>
@@ -67,7 +67,7 @@ export default function ReportsTab({
 
           <p className="tab-meta">
             {loggedIn
-              ? `账号下共 ${list.length} 份报告（${persistedCount} 份已保存到本机账号）`
+              ? `本机共 ${list.length} 份报告（${persistedCount} 份已保存到本机数据库）`
               : `本次会话共 ${list.length} 份报告（未登录，仅保存在内存中）`}
           </p>
 

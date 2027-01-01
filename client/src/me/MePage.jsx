@@ -11,13 +11,10 @@ import { getAvatar, removeAvatar, setAvatar } from '../account/avatarStore.js';
  * (import.meta.env.DEV); release APKs never expose it to end users.
  */
 export default function MePage({
-  user,
   reportCount,
   latestOverall,
   cameraEnabled = true,
   onCameraToggle,
-  onOpenLogin,
-  onLogout,
   onOpenDemoReport,
   onOpenDemoVisual,
   onOpenDemoTraining,
@@ -26,7 +23,6 @@ export default function MePage({
   onOpenLibrary,
   userKey = 'guest',
 }) {
-  const loggedIn = Boolean(user);
   const [avatar, setAvatarState] = useState(() => getAvatar(userKey));
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -47,74 +43,35 @@ export default function MePage({
     <main className="tab-page me-page">
       <header className="tab-head">
         <h1>我的</h1>
-        <p>账号与练习记录、数据说明</p>
+        <p>本机模式、练习记录与数据说明</p>
       </header>
 
-      {loggedIn ? (
-        <section className="me-account-card">
-          <button
-            type="button"
-            className="me-avatar me-avatar-btn"
-            aria-label="更换头像（从相册截取）"
-            onClick={() => setPickerOpen(true)}
-          >
+      <section className="me-account-card">
+        <button
+          type="button"
+          className="me-avatar me-avatar-btn"
+          aria-label="设置头像（从相册截取）"
+          onClick={() => setPickerOpen(true)}
+        >
+          {avatar ? <img src={avatar} alt="头像" /> : <MicIcon />}
+          <span className="me-avatar-badge" aria-hidden="true">📷</span>
+        </button>
+        <div className="me-profile-text">
+          <strong>本机用户 · 无需登录</strong>
+          <span>评分引擎已内置在软件里，不联网也能用</span>
+          <span className="me-account-note">
+            录音、镜头抓拍与报告全部保存在这台设备上
+          </span>
+          <div className="me-avatar-links">
+            <button type="button" onClick={() => setPickerOpen(true)}>
+              {avatar ? '更换头像（相册截取）' : '设置头像（相册截取）'}
+            </button>
             {avatar ? (
-              <img src={avatar} alt="账号头像" />
-            ) : (
-              (user.nickname || '我').slice(0, 1)
-            )}
-            <span className="me-avatar-badge" aria-hidden="true">📷</span>
-          </button>
-          <div className="me-profile-text">
-            <strong>{user.nickname || '演讲练习者'}</strong>
-            <span>已登录 · {user.phone_masked}</span>
-            <span className="me-account-note">
-              录音、镜头抓拍与报告已保存在本账号下（仅保存在这台设备）
-            </span>
-            <div className="me-avatar-links">
-              <button type="button" onClick={() => setPickerOpen(true)}>
-                {avatar ? '更换头像（相册截取）' : '设置头像（相册截取）'}
-              </button>
-              {avatar ? (
-                <button type="button" onClick={handleAvatarRemove}>移除头像</button>
-              ) : null}
-            </div>
+              <button type="button" onClick={handleAvatarRemove}>移除头像</button>
+            ) : null}
           </div>
-          <button type="button" className="me-account-btn is-ghost" onClick={onLogout}>
-            退出
-          </button>
-        </section>
-      ) : (
-        <section className="me-account-card">
-          <button
-            type="button"
-            className="me-avatar me-avatar-btn"
-            aria-label="设置头像（从相册截取）"
-            onClick={() => setPickerOpen(true)}
-          >
-            {avatar ? <img src={avatar} alt="头像" /> : <MicIcon />}
-            <span className="me-avatar-badge" aria-hidden="true">📷</span>
-          </button>
-          <div className="me-profile-text">
-            <strong>未登录 · 游客体验</strong>
-            <span>登录后，录音、镜头抓拍和报告会保存在你的账号里</span>
-            <span className="me-account-note">
-              未登录时报告只保存在内存中，关闭应用后会丢失
-            </span>
-            <div className="me-avatar-links">
-              <button type="button" onClick={() => setPickerOpen(true)}>
-                {avatar ? '更换头像（相册截取）' : '设置头像（相册截取）'}
-              </button>
-              {avatar ? (
-                <button type="button" onClick={handleAvatarRemove}>移除头像</button>
-              ) : null}
-            </div>
-          </div>
-          <button type="button" className="me-account-btn" onClick={onOpenLogin}>
-            登录 / 注册
-          </button>
-        </section>
-      )}
+        </div>
+      </section>
 
       <section className="me-card me-settings">
         <h2>软件设置</h2>
@@ -147,7 +104,7 @@ export default function MePage({
       <section className="me-stats">
         <div className="me-stat">
           <strong>{reportCount}</strong>
-          <span>{loggedIn ? '账号下已保存报告' : '本次会话报告'}</span>
+          <span>本机已保存报告</span>
         </div>
         <div className="me-stat">
           <strong>{latestOverall ? levelShort(latestOverall) || latestOverall : '—'}</strong>
@@ -158,16 +115,17 @@ export default function MePage({
       <section className="me-card">
         <h2>隐私与数据说明</h2>
         <ul className="me-list">
-          <li>录音只随本次诊断请求上传，用于生成报告；服务器不保存录音文件。</li>
           <li>
-            登录后，录音、镜头抓拍和报告原文保存在这台设备的账号下（IndexedDB 数据库 speakloop-account-db，应用私有目录
-            <code> /data/data/com.speakloop.app/app_webview/IndexedDB/</code>），不同账号互不混用；退出登录后其余账号的数据仍留在本机，重新登录即可看到。
+            诊断评分引擎（Python + FastAPI）已完整内置在软件中，录音只在手机内部交给本机服务分析，不上传到任何服务器；没有网络也能正常评分。
           </li>
           <li>
-            摄像头辅助仅在本机采样并保留几张朗读瞬间；发给后端的只有百分比数值，不上传视频或人脸画面。
+            录音 WAV、镜头抓拍 JPEG 与报告原文保存在这台设备的 IndexedDB 数据库 speakloop-account-db（应用私有目录
+            <code> /data/data/com.speakloop.app/app_webview/IndexedDB/</code>），示范视频保存在 speakloop-library-db。
           </li>
-          <li>手机号只用于登录识别账号，后端仅保存脱敏号码与不可逆的账号编号。</li>
-          <li>未登录的游客会话使用匿名占位编号 sess-0001，不含个人信息。</li>
+          <li>
+            摄像头辅助仅在本机采样并保留几张朗读瞬间，画面与视频从不出手机；本机服务只接收聚合百分比数值。
+          </li>
+          <li>本软件不需要手机号、验证码或账号密码，会话统一使用匿名编号 sess-0001，不含个人信息。</li>
         </ul>
         <div className="me-quick-links">
           {onOpenStorage ? (

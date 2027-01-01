@@ -48,7 +48,7 @@ export function describeError(error) {
 }
 
 // Backend root resolved at call time (build default or in-app override).
-import { getApiBase } from './config.js';
+import { getApiBase, waitForLocalBackend } from './config.js';
 
 /** Log the untouched DiagnosisResult; the client never rewrites OIS text. */
 export function logDiagnosisResult(payload) {
@@ -86,6 +86,8 @@ export async function postDiagnose({
   if (visualMetrics !== null && visualMetrics !== undefined) {
     form.append('visual_metrics', JSON.stringify(visualMetrics));
   }
+
+  await waitForLocalBackend();
 
   // Let the browser set multipart/form-data with its own boundary.
   const response = await fetch(`${getApiBase()}/diagnose`, {

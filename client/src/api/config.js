@@ -1,66 +1,66 @@
 /**
- * Backend base address resolution.
+ * Offline backend address resolution.
  *
- * Priority: in-app override (saved in localStorage from the login page) ->
- * build-time VITE_API_BASE_URL (root URL without trailing /api) -> '/api'
- * dev proxy. The address must have no trailing slash.
+ * The FastAPI diagnosis service is bundled inside the APK and listens on the
+ * Android loopback interface. No external server or override is used.
  */
 
-const OVERRIDE_KEY = 'speakloop.apiBase.v1';
+const LOCAL_API_BASE = 'http://127.0.0.1:8765';
+const LEGACY_OVERRIDE_KEY = 'speakloop.apiBase.v1';
 
-function normalizeBase(value) {
-  return String(value || '').trim().replace(/\/+$/, '');
-}
-
+/** Return the fixed on-device backend root (no trailing slash). */
 export function getDefaultApiBase() {
-  return normalizeBase(import.meta.env.VITE_API_BASE_URL || '/api');
+  return LOCAL_API_BASE;
 }
 
 export function getApiBase() {
+  // Remove any stale remote address saved by an earlier online build.
   try {
-    const override = normalizeBase(window.localStorage.getItem(OVERRIDE_KEY));
-    if (/^https?:\/\//i.test(override)) return override;
+    if (window.localStorage.getItem(LEGACY_OVERRIDE_KEY)) {
+      window.localStorage.removeItem(LEGACY_OVERRIDE_KEY);
+    }
   } catch (_) {
     /* storage unavailable */
   }
-  return getDefaultApiBase();
+  return LOCAL_API_BASE;
 }
 
-/** Save a new server root address; empty input restores the build default. */
-export function saveApiBaseOverride(value) {
-  const next = normalizeBase(value);
-  if (!next) {
-    try {
-      window.localStorage.removeItem(OVERRIDE_KEY);
-    } catch (_) {
-      /* ignore */
-    }
-    return getDefaultApiBase();
-  }
-  if (!/^https?:\/\/[^\s/]+/i.test(next)) {
-    throw new Error('服务器地址需要以 http:// 或 https:// 开头');
-  }
-  try {
-    window.localStorage.setItem(OVERRIDE_KEY, next);
-  } catch (_) {
-    /* ignore */
-  }
-  return next;
+/** Legacy no-ops kept so unused online-login code still resolves imports. */
+export function saveApiBaseOverride() {
+  return LOCAL_API_BASE;
 }
 
 export function clearApiBaseOverride() {
-  try {
-    window.localStorage.removeItem(OVERRIDE_KEY);
-  } catch (_) {
-    /* ignore */
-  }
-  return getDefaultApiBase();
+  return LOCAL_API_BASE;
 }
 
 export function getApiBaseOverride() {
-  try {
-    return normalizeBase(window.localStorage.getItem(OVERRIDE_KEY));
-  } catch (_) {
-    return '';
-  }
+  return '';
+}
+
+let bootPromise = null;
+
+/**
+ * Wait until the bundled Python service accepts requests. Cold start of the
+ * interpreter takes a few seconds on first launch; later calls resolve at once.
+ */
+export function waitForLocalBackend() {
+  if (bootPromise) return bootPromise;
+  bootPromise = (async () => {
+    const deadline = Date.now() + 15000;
+    let lastError = null;
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(`${LOCAL_API_BASE}/health`, { cache: 'no-store' });
+        if (response.ok) return;
+        lastError = new Error(`Backend health status ${response.status}`);
+      } catch (error) {
+        lastError = error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    bootPromise = null;
+    throw lastError || new Error('Local backend did not start in time.');
+  })();
+  return bootPromise;
 }
