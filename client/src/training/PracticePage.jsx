@@ -12,6 +12,7 @@ import { readSettings } from '../settings.js';
 import MiniClip from '../visual/MiniClip.jsx';
 import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import { scriptForDrill } from './drillScripts.js';
+import ContextTip from '../onboarding/ContextTip.jsx';
 import './practice.css';
 
 /**
@@ -534,6 +535,7 @@ export default function PracticePage({
             className={`pc-main-btn ${phase === 'recording' ? 'is-stop' : ''}`}
             disabled={phase === 'requesting' || phase === 'analyzing'}
             onClick={handleToggle}
+            {...(phase === 'ready' ? { 'data-tip': 'practice-start' } : {})}
           >
             {PHASE_LABEL[phase] || PHASE_LABEL.ready}
           </button>
@@ -590,6 +592,14 @@ export default function PracticePage({
           onOpenLibrary={(skill) => onOpenLibrary && onOpenLibrary(skill)}
         />
       ) : null}
+
+      <ContextTip
+        tipKey="practice-start"
+        target='[data-tip="practice-start"]'
+        text="点这里开始录音。照着稿子读，读完自动出分析。"
+        ready={phase === 'ready' && !fullscreen}
+        placement="above"
+      />
     </main>
   );
 }

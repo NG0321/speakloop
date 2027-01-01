@@ -1,5 +1,6 @@
 import { MicIcon, ReportIcon } from '../components/icons.jsx';
 import { levelText } from '../labels.js';
+import ContextTip from '../onboarding/ContextTip.jsx';
 import {
   REPORT_TONES,
   formatReportTimeTitle,
@@ -75,6 +76,7 @@ export default function ReportsTab({
                   <button
                     type="button"
                     className="report-item-btn"
+                    data-tip="report-open"
                     onClick={() => onOpen(report.id)}
                   >
                     <span className="report-item-main">
@@ -102,6 +104,14 @@ export default function ReportsTab({
           ) : null}
         </>
       )}
+
+      <ContextTip
+        tipKey="reports-open"
+        target='[data-tip="report-open"]'
+        text="点开一份报告，能回听当时的录音，也能看到每条建议怎么改。"
+        ready={list.length > 0}
+        placement="below"
+      />
     </main>
   );
 }

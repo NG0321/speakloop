@@ -306,7 +306,7 @@ export default function RecordPage({
             <p className="rec-alert" role="alert">{message}</p>
           ) : null}
 
-          <section className="rec-paper">
+          <section className="rec-paper" data-tour="script">
             <label className="rec-paper-label" htmlFor="rec-script">
               英文稿子
             </label>
@@ -399,7 +399,7 @@ export default function RecordPage({
             </div>
           </section>
 
-          <section className="rec-field">
+          <section className="rec-field" data-tour="scene">
             <div className="rec-field-head">
               <h2>当作什么场合</h2>
               <span className="rec-field-value">
@@ -516,7 +516,7 @@ export default function RecordPage({
             </details>
           </section>
 
-          <section className="rec-field">
+          <section className="rec-field" data-tour="camera">
             <div className="rec-field-head">
               <h2>镜头</h2>
               <span className="rec-field-value">
@@ -568,6 +568,7 @@ export default function RecordPage({
             className="btn btn-primary btn-hero rec-start-btn"
             onClick={handleStartClick}
             disabled={isBusy}
+            data-tour="start"
           >
             <MicIcon />
             开始演讲测试

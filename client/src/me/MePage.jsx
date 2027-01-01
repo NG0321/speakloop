@@ -21,6 +21,7 @@ export default function MePage({
   onOpenDemoTrainingLow,
   onOpenStorage,
   onOpenLibrary,
+  onReplayGuide,
   userKey = 'guest',
 }) {
   const [avatar, setAvatarState] = useState(() => getAvatar(userKey));
@@ -102,6 +103,18 @@ export default function MePage({
           <span>最近一次建议台阶</span>
         </div>
       </section>
+
+      {onReplayGuide ? (
+        <section className="me-card">
+          <h2>新手指引</h2>
+          <p className="me-hint">欢迎页、四步功能介绍和首页导览，可以再看一遍。</p>
+          <div className="me-quick-links">
+            <button type="button" onClick={onReplayGuide}>
+              重新查看新手引导 →
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section className="me-card">
         <h2>数据说明</h2>

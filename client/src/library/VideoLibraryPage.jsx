@@ -8,6 +8,7 @@ import {
   removeVideo,
 } from '../storage/videoStore.js';
 import { parseVideoLink } from './videoLinks.js';
+import ContextTip from '../onboarding/ContextTip.jsx';
 
 /**
  * In-app example-video platform.
@@ -171,7 +172,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
 
       <section className="lib-intro">
         <div className="lib-intro-actions">
-          <button type="button" className="btn btn-primary" onClick={openForm}>＋ 添加视频</button>
+          <button type="button" className="btn btn-primary" onClick={openForm} data-tip="library-add">＋ 添加视频</button>
           {onGoTraining ? (
             <button type="button" className="btn btn-secondary" onClick={onGoTraining}>去专业培训</button>
           ) : null}
@@ -391,6 +392,14 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       )}
 
       {error ? <p className="lib-error" role="alert">{error}</p> : null}
+
+      <ContextTip
+        tipKey="library-add"
+        target='[data-tip="library-add"]'
+        text="贴一条 B 站分享文案，或选手机里的视频（单个不超过 120MB），存进来随时对照。"
+        ready={!formOpen}
+        placement="below"
+      />
     </main>
   );
 }

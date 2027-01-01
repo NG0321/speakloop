@@ -15,7 +15,7 @@ const TABS = [
  */
 export default function TabBar({ active, onChange }) {
   return (
-    <nav className="tabbar" aria-label="主导航">
+    <nav className="tabbar" aria-label="主导航" data-tour="tabbar">
       {TABS.map(({ key, label, Icon }) => {
         const isActive = active === key;
         return (

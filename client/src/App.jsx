@@ -43,6 +43,11 @@ import {
   patchAccountReport,
   saveAccountReport,
 } from './storage/accountStore.js';
+import WelcomeScreen from './onboarding/WelcomeScreen.jsx';
+import StepIntro from './onboarding/StepIntro.jsx';
+import TourGuide from './onboarding/TourGuide.jsx';
+import PrivacyModal from './onboarding/PrivacyModal.jsx';
+import { markGuide, readGuide, resetGuideForReplay } from './onboarding/guideStore.js';
 
 // UI-only helper: upsert one skill_state into a GET /skills items array.
 // Replace an existing skill_id, otherwise append. No contract field is
@@ -202,6 +207,74 @@ export default function App() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
+  // ---- First-run guide: ① welcome -> ② step intro -> ⑤ home tour, plus the
+  // one-time ④ pre-start notice. All flags stay on this device.
+  const [guidePhase, setGuidePhase] = useState(() => {
+    const guide = readGuide();
+    if (!guide.welcomed) return 'welcome';
+    if (!guide.stepsSeen) return 'steps';
+    if (!guide.tourSeen) return 'tour';
+    return 'off';
+  });
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const guidePhaseRef = useRef(guidePhase);
+  guidePhaseRef.current = guidePhase;
+  const privacyOpenRef = useRef(privacyOpen);
+  privacyOpenRef.current = privacyOpen;
+
+  const finishWelcome = useCallback(() => {
+    markGuide({ welcomed: true });
+    setGuidePhase('steps');
+  }, []);
+
+  const skipGuide = useCallback(() => {
+    markGuide({ welcomed: true, stepsSeen: true, tourSeen: true });
+    setGuidePhase('off');
+  }, []);
+
+  const finishSteps = useCallback(() => {
+    markGuide({ welcomed: true, stepsSeen: true });
+    if (readGuide().tourSeen) {
+      setGuidePhase('off');
+      return;
+    }
+    // The tour points at the home page controls, so make sure it is on screen
+    // first (matters when the guide is replayed from 「我的」).
+    if (routeRef.current && routeRef.current.name !== 'record') {
+      navigate({ name: 'record' });
+    }
+    setGuidePhase('tour');
+  }, [navigate]);
+
+  const finishTour = useCallback(() => {
+    markGuide({ tourSeen: true });
+    setGuidePhase('off');
+  }, []);
+
+  const replayGuide = useCallback(() => {
+    resetGuideForReplay();
+    setPrivacyOpen(false);
+    setGuidePhase('welcome');
+  }, []);
+
+  const guideBackRef = useRef(null);
+  guideBackRef.current = () => {
+    if (privacyOpenRef.current) {
+      setPrivacyOpen(false);
+      return true;
+    }
+    const currentPhase = guidePhaseRef.current;
+    if (currentPhase === 'welcome' || currentPhase === 'steps') {
+      skipGuide();
+      return true;
+    }
+    if (currentPhase === 'tour') {
+      finishTour();
+      return true;
+    }
+    return false;
+  };
+
   // P1 optional camera-assisted analysis. Switch defaults to OFF; failures
   // degrade to a readable hint and never block the audio recording flow.
   const visual = useVisualAnalysis();
@@ -249,6 +322,10 @@ export default function App() {
   useEffect(() => {
     const state = { armedAt: 0, timer: null };
     const onBackPressed = () => {
+      // An open guide overlay or the one-time notice consumes the back press
+      // itself: "handled" makes MainActivity leave both the page and the app
+      // untouched.
+      if (guideBackRef.current && guideBackRef.current()) return 'handled';
       const current = routeRef.current || {};
       const atHome = current.name === 'record' && !current.consent;
       if (!atHome) {
@@ -638,13 +715,34 @@ export default function App() {
     setRecordLimitSec(seconds);
   }, []);
 
-  const handleRequestStart = useCallback(() => {
+  const openConsentSheet = useCallback(() => {
     if (!referenceText.trim()) {
       setMessage('请先填写英文参考稿，再开始测试。');
       return;
     }
     navigate({ name: 'record', consent: true });
   }, [referenceText, navigate]);
+
+  // ④ 弹窗提示 (used once): before the very first test, confirm what the mic
+  // and camera are used for and that everything stays on this device. Later
+  // tests go straight to the consent sheet.
+  const handleRequestStart = useCallback(() => {
+    if (!referenceText.trim()) {
+      setMessage('请先填写英文参考稿，再开始测试。');
+      return;
+    }
+    if (!readGuide().privacySeen) {
+      setPrivacyOpen(true);
+      return;
+    }
+    openConsentSheet();
+  }, [referenceText, openConsentSheet]);
+
+  const handlePrivacyConfirm = useCallback(() => {
+    markGuide({ privacySeen: true });
+    setPrivacyOpen(false);
+    openConsentSheet();
+  }, [openConsentSheet]);
 
   // Step 1 after 「开始演讲测试」 + consent choice: enter a ready state only.
   // The microphone/camera stay closed until the user taps 「开始录音」.
@@ -1161,6 +1259,7 @@ export default function App() {
             onOpenDemoTrainingLow={() => openTrainingDemo(MOCK_TRAINING_DATA_LOW)}
             onOpenStorage={openStorage}
             onOpenLibrary={() => openLibrary(null)}
+            onReplayGuide={replayGuide}
             userKey={LOCAL_ACCOUNT_KEY}
           />
         ) : null}
@@ -1209,6 +1308,22 @@ export default function App() {
         <div className="exit-toast" role="status" aria-live="polite">
           再按一次退出软件
         </div>
+      ) : null}
+
+      {guidePhase === 'welcome' ? (
+        <WelcomeScreen onStart={finishWelcome} onSkip={skipGuide} />
+      ) : null}
+      {guidePhase === 'steps' ? (
+        <StepIntro onFinish={finishSteps} onSkip={skipGuide} />
+      ) : null}
+      {guidePhase === 'tour' && route.name === 'record' ? (
+        <TourGuide onDone={finishTour} onSkip={finishTour} />
+      ) : null}
+      {privacyOpen ? (
+        <PrivacyModal
+          onConfirm={handlePrivacyConfirm}
+          onCancel={() => setPrivacyOpen(false)}
+        />
       ) : null}
     </div>
   );

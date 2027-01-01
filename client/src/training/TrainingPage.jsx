@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import SkillVideoLibrary from './SkillVideoLibrary.jsx';
+import ContextTip from '../onboarding/ContextTip.jsx';
 import {
   LEVEL_EXPLAINER,
   LEVEL_PLAIN,
@@ -104,6 +105,7 @@ function DrillCard({
             type="button"
             className="tp-auto-btn"
             disabled={busy}
+            data-tip="drill-start"
             onClick={() => onStartPractice && onStartPractice(drill)}
           >
             开始看稿练习
@@ -400,6 +402,14 @@ export default function TrainingPage({
           点「开始看稿练习」进入练习页：可以复制或改写稿子、边看边读，录完自动判断是否过关并更新上面的掌握情况。
         </p>
       </section>
+
+      <ContextTip
+        tipKey="training-practice"
+        target='[data-tip="drill-start"]'
+        text="点这里进入看稿练习：看着稿子读，读完立刻出建议。"
+        ready={!isDemo && drills.length > 0}
+        placement="above"
+      />
     </main>
   );
 }
