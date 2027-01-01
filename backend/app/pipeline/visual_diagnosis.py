@@ -162,6 +162,11 @@ def _normalise_duration(value: Any, fallback: float = 0.0) -> float:
     return parsed
 
 
+def _pct(value: float) -> str:
+    """Render a 0-1 ratio as a whole percentage for plain-language text."""
+    return f"{round(max(0.0, min(1.0, value)) * 100)}%"
+
+
 def _minimal_action_suggestion(start_sec: float) -> str:
     return (
         f"在 {start_sec:.2f} 秒处停 0.5 秒，再面对镜头完整完成 1 个动作；"
@@ -329,14 +334,11 @@ def diagnose_visual(
                 sub_skill="skill-visual-gaze",
                 time_range=time_range,
                 observation=(
-                    f"{duration_label}内，eye_contact_ratio 为 "
-                    f"{eye_contact:.2f}，低于阈值 "
-                    f"{thresholds.min_eye_contact_ratio:.2f}。"
+                    f"在 {duration_label}内，看向镜头的时间约占 "
+                    f"{_pct(eye_contact)}，低于参考线 "
+                    f"{_pct(thresholds.min_eye_contact_ratio)}。"
                 ),
-                impact=(
-                    "听众在这段时间里得不到稳定的镜头交流，"
-                    "关键句的面部确认被中断。"
-                ),
+                impact="听众看不到你的眼神回应，容易觉得你在低头念稿。",
                 solution=solutions.get(
                     _PROBLEM_BY_SKILL["skill-visual-gaze"]
                 ),
@@ -356,14 +358,11 @@ def diagnose_visual(
                 sub_skill="skill-visual-gaze",
                 time_range=time_range,
                 observation=(
-                    f"{duration_label}内，head_down_ratio 为 "
-                    f"{head_down:.2f}，高于阈值 "
-                    f"{thresholds.max_head_down_ratio:.2f}。"
+                    f"在 {duration_label}内，低头看稿的时间约占 "
+                    f"{_pct(head_down)}，高于参考线 "
+                    f"{_pct(thresholds.max_head_down_ratio)}。"
                 ),
-                impact=(
-                    "听众在这段时间里看不到面部表情，"
-                    "语句之间的回应线索被遮住。"
-                ),
+                impact="你的表情被稿件挡住，听众难以从脸上读到重点。",
                 solution=solutions.get(
                     _PROBLEM_BY_SKILL["skill-visual-gaze"]
                 ),
@@ -382,14 +381,11 @@ def diagnose_visual(
                 sub_skill="skill-visual-gesture",
                 time_range=time_range,
                 observation=(
-                    f"{duration_label}内，gesture_activity 为 "
-                    f"{gesture_activity:.2f}，低于阈值 "
-                    f"{thresholds.min_gesture_activity:.2f}。"
+                    f"在 {duration_label}内，手势活跃度约 "
+                    f"{_pct(gesture_activity)}，低于参考线 "
+                    f"{_pct(thresholds.min_gesture_activity)}。"
                 ),
-                impact=(
-                    "听众在这段时间里没有可见动作配合，"
-                    "只能依靠语音区分要点层次。"
-                ),
+                impact="听众只能靠声音区分要点，重点句不容易被记住。",
                 solution=solutions.get(
                     _PROBLEM_BY_SKILL["skill-visual-gesture"]
                 ),
@@ -409,14 +405,11 @@ def diagnose_visual(
                 sub_skill="skill-visual-expression",
                 time_range=time_range,
                 observation=(
-                    f"{duration_label}内，expression_variety 为 "
-                    f"{expression_variety:.2f}，低于阈值 "
-                    f"{thresholds.min_expression_variety:.2f}。"
+                    f"在 {duration_label}内，表情变化约 "
+                    f"{_pct(expression_variety)}，低于参考线 "
+                    f"{_pct(thresholds.min_expression_variety)}。"
                 ),
-                impact=(
-                    "听众在这段时间里看不到表情变化，"
-                    "只能依靠文字判断说话态度。"
-                ),
+                impact="听众看不到表情起伏，容易觉得内容平淡。",
                 solution=solutions.get(
                     _PROBLEM_BY_SKILL["skill-visual-expression"]
                 ),

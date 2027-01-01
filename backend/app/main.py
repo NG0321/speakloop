@@ -16,13 +16,22 @@ import random
 import re
 from typing import Any
 
-from fastapi import FastAPI, File, Form, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import auth
+from .auth import (
+    LoginRequest,
+    LoginResponse,
+    MeResponse,
+    SendCodeRequest,
+    SendCodeResponse,
+    UserOut,
+)
 from .schemas import (
     DiagnosisItem,
     DiagnosisResult,
@@ -104,16 +113,20 @@ app.add_middleware(
 
 ANONYMOUS_SESSION_RE = re.compile(r"^sess-[A-Za-z0-9_-]+$")
 
-# v1 in-memory state. No database and no real audio are used.
-SKILL_STATES: dict[str, SkillState] = {}
-FAIL_COUNTS: dict[str, int] = {}
+DEFAULT_SESSION_ID = "sess-0001"
+
+# v1 in-memory state. No database and no real audio are used. Practice state
+# is scoped per account session: anonymous sessions use sess-0001, logged-in
+# accounts use sess-<user_id> so two accounts never share skill progress.
+SKILL_STATES: dict[str, dict[str, SkillState]] = {}
+FAIL_COUNTS: dict[str, dict[str, int]] = {}
 SESSION_META_CONTEXT: dict[str, dict[str, Any]] = {}
 # Latest numeric features per session, produced by POST /diagnose. Only computed
 # metrics are cached - never the raw audio bytes. Consumed by auto judge submit.
 AUTO_JUDGE_CONTEXT: dict[str, dict[str, Any]] = {}
 # Recency-ordered diagnosis facts used only for drill recommendation. Each
 # entry holds dimension/sub_skill/severity + extracted text tags - no audio.
-DIAGNOSIS_HISTORY: list[dict[str, Any]] = []
+DIAGNOSIS_HISTORY: dict[str, list[dict[str, Any]]] = {}
 PLACEHOLDER_TIMESTAMP = "2026-01-01T00:00:00Z"
 _STATUS_PRIORITY = {
     "needs_review": 0,
@@ -338,16 +351,49 @@ def _record_anxiety_after(session_id: str, metrics: dict[str, Any] | None) -> No
     SESSION_META_CONTEXT.setdefault(session_id, {})["anxiety_after"] = value
 
 
-def _skill_status(skill_id: str) -> str:
+def _skill_states_for(session_id: str) -> dict[str, SkillState]:
+    return SKILL_STATES.setdefault(session_id, {})
+
+
+def _fail_counts_for(session_id: str) -> dict[str, int]:
+    return FAIL_COUNTS.setdefault(session_id, {})
+
+
+def _history_for(session_id: str) -> list[dict[str, Any]]:
+    return DIAGNOSIS_HISTORY.setdefault(session_id, [])
+
+
+def _skill_status(session_id: str, skill_id: str) -> str:
     """Return the stored status, or not_started for a never-practiced skill."""
-    state = SKILL_STATES.get(skill_id)
+    state = _skill_states_for(session_id).get(skill_id)
     return state.status if state is not None else "not_started"
 
 
-def _prioritize_drills(drills: list[DrillUnit]) -> list[DrillUnit]:
+def _prioritize_drills(drills: list[DrillUnit], session_id: str) -> list[DrillUnit]:
     """Order drills by history-based recommendation score (high first)."""
-    scored = score_drills(drills, DIAGNOSIS_HISTORY, SKILL_STATES, FAIL_COUNTS)
+    scored = score_drills(
+        drills,
+        _history_for(session_id),
+        _skill_states_for(session_id),
+        _fail_counts_for(session_id),
+    )
     return [drill for _, drill in scored]
+
+
+def _bearer_token(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    parts = authorization.strip().split(None, 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        return parts[1].strip()
+    return None
+
+
+def _require_user(authorization: str | None) -> dict[str, str]:
+    profile = auth.current_user(_bearer_token(authorization))
+    if profile is None:
+        raise ApiError(401, "INVALID_REQUEST", "Login is invalid or expired.")
+    return profile
 
 
 def _coerce_words(raw: Any) -> list[Word]:
@@ -665,6 +711,58 @@ async def health() -> HealthResponse:
     return HealthResponse(status="ok", version="v1.3")
 
 
+# ---------------------------------------------------------------------------
+# Phone-code login (api.md section 7). Demo mode returns the code in the body.
+# ---------------------------------------------------------------------------
+
+
+@app.post("/auth/send-code", response_model=SendCodeResponse)
+async def auth_send_code(payload: SendCodeRequest) -> SendCodeResponse:
+    """Create a one-time verification code for a mainland mobile number."""
+    try:
+        phone = auth.normalize_phone(payload.phone)
+    except ValueError as exc:
+        raise ApiError(
+            400, "INVALID_REQUEST", "Please enter a valid 11-digit mobile number."
+        ) from exc
+    demo_code, expires_in = auth.request_code(phone)
+    return SendCodeResponse(
+        phone_masked=auth.mask_phone(phone),
+        expires_in=expires_in,
+        demo_mode=auth.DEMO_MODE,
+        demo_code=demo_code,
+    )
+
+
+@app.post("/auth/login", response_model=LoginResponse)
+async def auth_login(payload: LoginRequest) -> LoginResponse:
+    """Verify the code and issue a signed bearer token for this account."""
+    try:
+        phone = auth.normalize_phone(payload.phone)
+    except ValueError as exc:
+        raise ApiError(
+            400, "INVALID_REQUEST", "Please enter a valid 11-digit mobile number."
+        ) from exc
+    if not auth.verify_code(phone, payload.code):
+        raise ApiError(
+            400,
+            "INVALID_REQUEST",
+            "Verification code is wrong or expired; request a new one.",
+        )
+    profile = auth.get_or_create_user(phone, payload.nickname)
+    token = auth.issue_token(profile)
+    return LoginResponse(token=token, user=UserOut(**profile))
+
+
+@app.get("/auth/me", response_model=MeResponse)
+async def auth_me(
+    authorization: str | None = Header(default=None),
+) -> MeResponse:
+    """Return the profile bound to a valid bearer token."""
+    profile = _require_user(authorization)
+    return MeResponse(user=UserOut(**profile))
+
+
 @app.post("/diagnose", response_model=DiagnosisResult)
 async def diagnose(
     file: UploadFile = File(...),
@@ -722,14 +820,22 @@ async def diagnose(
 
     # Successful diagnosis: remember only categorical facts + text tags for
     # later drill recommendation. No raw audio/transcript is persisted.
-    record_history(DIAGNOSIS_HISTORY, result.items, session_id)
+    record_history(_history_for(session_id), result.items, session_id)
     return result
 
 
 @app.get("/skills", response_model=SkillStateListResponse)
-async def get_skills() -> SkillStateListResponse:
-    """Return SkillState list for the mastery matrix and review queue."""
-    return SkillStateListResponse(items=list(SKILL_STATES.values()))
+async def get_skills(
+    session_id: str | None = Query(default=None),
+) -> SkillStateListResponse:
+    """Return SkillState list for the mastery matrix and review queue.
+
+    Optional session_id scopes the matrix to one account session; omitting it
+    keeps the anonymous sess-0001 default for older clients.
+    """
+    sid = session_id or DEFAULT_SESSION_ID
+    _check_session_id(sid)
+    return SkillStateListResponse(items=list(_skill_states_for(sid).values()))
 
 
 @app.get("/drills", response_model=DrillListResponse)
@@ -756,7 +862,9 @@ async def submit_drill(
     _record_anxiety_after(payload.session_id, payload.metrics)
 
     skill_id = drill.related_sub_skill
-    previous = SKILL_STATES.get(skill_id)
+    skill_states = _skill_states_for(payload.session_id)
+    fail_counts = _fail_counts_for(payload.session_id)
+    previous = skill_states.get(skill_id)
     attempts = (previous.attempts if previous is not None else 0) + 1
     next_review = previous.next_review if previous is not None else PLACEHOLDER_TIMESTAMP
 
@@ -804,22 +912,22 @@ async def submit_drill(
         status = "mastered"
         mastered = True
         last_score = auto_score if auto_score is not None else 1.0
-        FAIL_COUNTS[skill_id] = 0
+        fail_counts[skill_id] = 0
         degraded = False
         reason = "Drill passed; skill marked as mastered."
     else:
-        fail_count = FAIL_COUNTS.get(skill_id, 0) + 1
+        fail_count = fail_counts.get(skill_id, 0) + 1
         last_score = auto_score if auto_score is not None else 0.0
         if fail_count >= 2:
             status = "needs_review"
             mastered = False
-            FAIL_COUNTS[skill_id] = 0
+            fail_counts[skill_id] = 0
             degraded = True
             reason = "Two consecutive failures; task downgraded to needs_review."
         else:
             status = "practicing"
             mastered = False
-            FAIL_COUNTS[skill_id] = fail_count
+            fail_counts[skill_id] = fail_count
             degraded = False
             reason = "Drill not passed; skill marked as practicing."
 
@@ -832,7 +940,7 @@ async def submit_drill(
         status=status,
         last_score=last_score,
     )
-    SKILL_STATES[skill_id] = state
+    skill_states[skill_id] = state
     verdict_summary = ""
     if payload.auto_judge and auto_reasons:
         verdict_summary = " " + " ".join(auto_reasons[:3])
@@ -861,7 +969,7 @@ async def training_today(
     _check_session_id(sid)
     _check_anxiety(anxiety_before, "BAD_SCENARIO_PARAMS")
 
-    ordered = _prioritize_drills(load_drills())
+    ordered = _prioritize_drills(load_drills(), sid)
     high_anxiety = anxiety_before is not None and anxiety_before >= 4
 
     if high_anxiety:
@@ -887,7 +995,7 @@ async def training_today(
 
     # Per-card recommendation reasons from matched history tags. A card with
     # no matching issue keeps recommend_reason=null (field is optional).
-    top_issues = issue_frequencies(DIAGNOSIS_HISTORY)
+    top_issues = issue_frequencies(_history_for(sid))
     top_tags = {tag for tag, _ in top_issues}
     for drill in selected:
         tags = drill.recommend_tags or []

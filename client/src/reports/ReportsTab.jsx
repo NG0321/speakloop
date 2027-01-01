@@ -25,8 +25,9 @@ function formatDuration(seconds) {
  * 诊断报告列表：只展示本机当前会话中由 POST /diagnose 真实返回的报告。
  * Demo fixtures are never listed here; they live behind the DEV-ONLY entry.
  */
-export default function ReportsTab({ reports, onOpen, onStartTest }) {
+export default function ReportsTab({ reports, loggedIn = false, onOpen, onStartTest }) {
   const list = Array.isArray(reports) ? reports : [];
+  const persistedCount = list.filter((item) => item && item.persisted).length;
 
   return (
     <main className="tab-page reports-page">
@@ -41,7 +42,12 @@ export default function ReportsTab({ reports, onOpen, onStartTest }) {
             <ReportIcon />
           </span>
           <h2>还没有诊断报告</h2>
-          <p>完成一次演讲测试后，报告会自动出现在这里。</p>
+          <p>
+            完成一次演讲测试后，报告会自动出现在这里。
+            {loggedIn
+              ? '报告、录音和镜头抓拍会保存到你的账号下。'
+              : '登录后，报告、录音和镜头抓拍会保存到你的账号下。'}
+          </p>
           <button type="button" className="btn btn-primary" onClick={onStartTest}>
             <MicIcon />
             去开始演讲测试
@@ -49,7 +55,11 @@ export default function ReportsTab({ reports, onOpen, onStartTest }) {
         </section>
       ) : (
         <>
-          <p className="tab-meta">本次会话共 {list.length} 份报告（仅保存在本机当前会话）</p>
+          <p className="tab-meta">
+            {loggedIn
+              ? `账号下共 ${list.length} 份报告（${persistedCount} 份已保存到本机账号）`
+              : `本次会话共 ${list.length} 份报告（未登录，仅保存在内存中）`}
+          </p>
           <ul className="report-list">
             {list.map((report) => {
               const meta = report.data && report.data.session_meta ? report.data.session_meta : {};

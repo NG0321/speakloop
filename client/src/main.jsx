@@ -6,6 +6,7 @@ import './record/record.css';
 import './report/ReportPage.css';
 import './training/TrainingPage.css';
 import './visual/VisualPanel.css';
+import './account/account.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

@@ -2,40 +2,68 @@ import { MicIcon } from '../components/icons.jsx';
 import { levelShort } from '../labels.js';
 
 /**
- * 「我的」页：匿名会话信息、隐私说明与折叠起来的 DEV-ONLY 调试入口。
+ * 「我的」页：账号信息、练习概况、隐私说明与折叠起来的 DEV-ONLY 调试入口。
  *
  * All "演示数据" buttons use static mock fixtures and are reachable only
  * through this explicitly labelled developer section.
  */
 export default function MePage({
+  user,
   reportCount,
   latestOverall,
+  onOpenLogin,
+  onLogout,
   onOpenDemoReport,
   onOpenDemoVisual,
   onOpenDemoTraining,
   onOpenDemoTrainingLow,
 }) {
+  const loggedIn = Boolean(user);
   return (
     <main className="tab-page me-page">
       <header className="tab-head">
         <h1>我的</h1>
-        <p>练习概况、数据说明与开发调试</p>
+        <p>账号与练习记录、数据说明与开发调试</p>
       </header>
 
-      <section className="me-profile-card">
-        <span className="me-avatar" aria-hidden="true">
-          <MicIcon />
-        </span>
-        <div className="me-profile-text">
-          <strong>演讲练习者</strong>
-          <span>匿名会话 sess-0001</span>
-        </div>
-      </section>
+      {loggedIn ? (
+        <section className="me-account-card">
+          <span className="me-avatar" aria-hidden="true">
+            {(user.nickname || '我').slice(0, 1)}
+          </span>
+          <div className="me-profile-text">
+            <strong>{user.nickname || '演讲练习者'}</strong>
+            <span>已登录 · {user.phone_masked}</span>
+            <span className="me-account-note">
+              录音、镜头抓拍与报告已保存在本账号下（仅保存在这台设备）
+            </span>
+          </div>
+          <button type="button" className="me-account-btn is-ghost" onClick={onLogout}>
+            退出
+          </button>
+        </section>
+      ) : (
+        <section className="me-account-card">
+          <span className="me-avatar" aria-hidden="true">
+            <MicIcon />
+          </span>
+          <div className="me-profile-text">
+            <strong>未登录 · 游客体验</strong>
+            <span>登录后，录音、镜头抓拍和报告会保存在你的账号里</span>
+            <span className="me-account-note">
+              未登录时报告只保存在内存中，关闭应用后会丢失
+            </span>
+          </div>
+          <button type="button" className="me-account-btn" onClick={onOpenLogin}>
+            登录 / 注册
+          </button>
+        </section>
+      )}
 
       <section className="me-stats">
         <div className="me-stat">
           <strong>{reportCount}</strong>
-          <span>本次会话报告</span>
+          <span>{loggedIn ? '账号下已保存报告' : '本次会话报告'}</span>
         </div>
         <div className="me-stat">
           <strong>{latestOverall ? levelShort(latestOverall) || latestOverall : '—'}</strong>
@@ -46,9 +74,15 @@ export default function MePage({
       <section className="me-card">
         <h2>隐私与数据说明</h2>
         <ul className="me-list">
-          <li>录音仅随本次诊断请求上传，不保存原始音频。</li>
-          <li>摄像头辅助仅在本地汇总数值，不上传视频或人脸画面。</li>
-          <li>示例会话使用匿名占位编号 sess-0001，不含个人信息。</li>
+          <li>录音只随本次诊断请求上传，用于生成报告；服务器不保存录音文件。</li>
+          <li>
+            登录后，录音、镜头抓拍和报告原文保存在这台设备的账号下（本地存储），不同账号互不混用；退出登录后其余账号的数据仍留在本机，重新登录即可看到。
+          </li>
+          <li>
+            摄像头辅助仅在本机采样并保留几张朗读瞬间；发给后端的只有百分比数值，不上传视频或人脸画面。
+          </li>
+          <li>手机号只用于登录识别账号，后端仅保存脱敏号码与不可逆的账号编号。</li>
+          <li>未登录的游客会话使用匿名占位编号 sess-0001，不含个人信息。</li>
         </ul>
       </section>
 

@@ -59,13 +59,150 @@ function formatTimeRange(range) {
 
 /**
  * Display-only marker for backend visual items. The tag is derived strictly
- * from sub_skill containing "visual"; OIS text is never generated or changed.
+ * from sub_skill; OIS text is never generated or changed.
  */
+function isVisualItem(item) {
+  return Boolean(
+    item && typeof item.sub_skill === 'string' && item.sub_skill.startsWith('skill-visual-'),
+  );
+}
+
 function getVisualTag(item) {
   const subSkill = item && typeof item.sub_skill === 'string' ? item.sub_skill : '';
   if (!subSkill.includes('visual')) return null;
   const icon = /gesture|pose|hand/i.test(subSkill) ? '✋' : '👀';
   return { icon, label: '视觉呈现建议' };
+}
+
+// Reference thresholds mirror data/visual_benchmarks.json for the bar marker
+// only; pass/fail is decided by the backend, never by this page.
+const VISUAL_METRIC_META = Object.freeze([
+  {
+    key: 'eye_contact_ratio',
+    label: '看向镜头',
+    threshold: 0.6,
+    hint: '看向镜头的时间占比',
+  },
+  {
+    key: 'head_down_ratio',
+    label: '低头看稿',
+    threshold: 0.3,
+    hint: '低头看稿的时间占比',
+  },
+  {
+    key: 'gesture_activity',
+    label: '手势活跃度',
+    threshold: 0.2,
+    hint: '手势配合表达的活跃程度',
+  },
+  {
+    key: 'expression_variety',
+    label: '表情变化',
+    threshold: 0.25,
+    hint: '面部表情的起伏程度',
+  },
+]);
+
+/**
+ * Camera-assisted section: local stills captured while reading, the local
+ * aggregate numbers that were sent to the backend, and the backend's
+ * visual-skill OIS cards. Media never leaves the device.
+ */
+function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
+  const hasMetrics = Boolean(metrics && typeof metrics === 'object');
+  const frameList = Array.isArray(frames) ? frames : [];
+  const hasFrames = frameList.length > 0;
+  const hasItems = items.length > 0;
+
+  if (!hasMetrics && !hasFrames && !hasItems && !error) {
+    if (isDemo) return null;
+    return (
+      <section className="rp-visual rp-visual-off">
+        <h2 className="rp-section-title">镜头表现（摄像头辅助）</h2>
+        <p className="rp-visual-off-note">
+          本次没有开启摄像头辅助，所以没有镜头抓拍和镜头表现分析。开始测试前在「更多设置 → 开启摄像头辅助分析」打开即可。
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rp-visual">
+      <h2 className="rp-section-title">镜头表现（摄像头辅助）</h2>
+
+      {error ? (
+        <p className="rp-visual-error" role="status">
+          摄像头本次未能采集到画面：{error}
+        </p>
+      ) : null}
+
+      {hasFrames ? (
+        <>
+          <p className="rp-visual-sub">抓拍到的朗读瞬间</p>
+          <div className="rp-frames" role="list" aria-label="朗读时的镜头抓拍">
+            {frameList.map((frame, index) => {
+              const at = Number(frame && frame.atSec);
+              const label = Number.isFinite(at) ? Math.round(at) : index;
+              return (
+                <figure className="rp-frame" role="listitem" key={`${label}-${index}`}>
+                  <img src={frame.dataUrl} alt={`朗读第 ${label} 秒的镜头抓拍`} />
+                  <figcaption>第 {label} 秒</figcaption>
+                </figure>
+              );
+            })}
+          </div>
+          <p className="rp-visual-privacy">
+            抓拍画面只保存在这台设备上、只在本页显示，不会上传到服务器。
+          </p>
+        </>
+      ) : null}
+
+      {hasMetrics ? (
+        <div className="rp-metrics">
+          {VISUAL_METRIC_META.map((meta) => {
+            const raw = Number(metrics[meta.key]);
+            const valid = Number.isFinite(raw);
+            const pct = valid ? Math.round(Math.max(0, Math.min(1, raw)) * 100) : 0;
+            return (
+              <div className="rp-metric" key={meta.key}>
+                <div className="rp-metric-head">
+                  <span className="rp-metric-label">{meta.label}</span>
+                  <strong className="rp-metric-value">{valid ? `${pct}%` : '—'}</strong>
+                </div>
+                <div className="rp-metric-track" aria-hidden="true">
+                  <span className="rp-metric-fill" style={{ width: `${pct}%` }} />
+                  <span
+                    className="rp-metric-line"
+                    style={{ left: `${Math.round(meta.threshold * 100)}%` }}
+                  />
+                </div>
+                <span className="rp-metric-hint">
+                  {meta.hint} · 参考线 {Math.round(meta.threshold * 100)}%
+                </span>
+              </div>
+            );
+          })}
+          <p className="rp-visual-note">
+            以上百分比是本机摄像头采样得出的（采样{' '}
+            {metrics.frames_sampled === undefined ? '—' : metrics.frames_sampled} 帧，分析时长{' '}
+            {Number(metrics.duration_sec || 0).toFixed(1)} 秒）。只有这些数字会发给后端用于生成镜头建议，画面不会上传。
+          </p>
+        </div>
+      ) : null}
+
+      {hasItems ? (
+        <div className="rp-list">
+          {items.map((item) => (
+            <OisCard key={item.id} item={item} onReplay={onReplay} />
+          ))}
+        </div>
+      ) : hasMetrics ? (
+        <p className="rp-visual-ok" role="status">
+          本次镜头指标都在参考线以内，后端没有新增镜头类建议；可以对照上面的抓拍回看自己的眼神和手势。
+        </p>
+      ) : null}
+    </section>
+  );
 }
 
 /**
@@ -269,6 +406,12 @@ export default function ReportPage({
   audioUrl = null,
   plan = null,
   planError = '',
+  visualMetrics = null,
+  visualFrames = null,
+  visualError = '',
+  savedToAccount = false,
+  loggedIn = false,
+  onOpenLogin,
   onGoTraining,
 }) {
   const [replayMessage, setReplayMessage] = useState('');
@@ -323,6 +466,8 @@ export default function ReportPage({
   const sessionMeta = data && data.session_meta ? data.session_meta : null;
   const transcript = data && data.transcript ? data.transcript : null;
   const items = data && Array.isArray(data.items) ? data.items : [];
+  const visualItems = items.filter(isVisualItem);
+  const otherItems = items.filter((item) => !isVisualItem(item));
   const skillStates = data && Array.isArray(data.skill_states) ? data.skill_states : [];
   const durationSec = sessionMeta ? sessionMeta.duration_sec : null;
   const anxietyBefore = sessionMeta ? sessionMeta.anxiety_before : null;
@@ -343,6 +488,24 @@ export default function ReportPage({
 
       {isDemo ? (
         <p className="rp-banner">演示数据（DEV-ONLY）· 仅用于预览页面渲染，不代表真实诊断结果</p>
+      ) : null}
+
+      {!isDemo && !savedToAccount ? (
+        <div className="rp-save-note" role="note">
+          <span>
+            {loggedIn
+              ? '这份报告还没有保存到你的账号。'
+              : '当前未登录：这份报告和录音只保存在内存中，关闭应用后会丢失。登录后可把录音、镜头抓拍和报告保存到本人账号。'}
+          </span>
+          {!loggedIn && onOpenLogin ? (
+            <button type="button" onClick={onOpenLogin}>
+              去登录
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {!isDemo && savedToAccount ? (
+        <p className="rp-save-ok">已保存到本人账号（录音、镜头抓拍与报告仅保存在本机）</p>
       ) : null}
 
       <ConsistencyBanner isDemo={isDemo} transcript={transcript} items={items} onBack={onBack} />
@@ -387,20 +550,35 @@ export default function ReportPage({
         </section>
       ) : null}
 
-      <h2 className="rp-section-title">诊断反馈（{items.length}）</h2>
+      <VisualSection
+        metrics={visualMetrics}
+        frames={visualFrames || []}
+        error={visualError || ''}
+        items={visualItems}
+        isDemo={isDemo}
+        onReplay={handleReplay}
+      />
 
-      {items.length === 0 ? (
-        <section className="rp-empty" role="status">
-          <span className="rp-empty-icon" aria-hidden="true" />
-          <p>{EMPTY_ITEMS_HINT}</p>
-        </section>
-      ) : (
-        <div className="rp-list">
-          {items.map((item) => (
-            <OisCard key={item.id} item={item} onReplay={handleReplay} />
-          ))}
-        </div>
-      )}
+      {otherItems.length > 0 || visualItems.length === 0 ? (
+        <>
+          <h2 className="rp-section-title">
+            {visualItems.length > 0 ? '语音与内容反馈' : '诊断反馈'}（{otherItems.length}）
+          </h2>
+
+          {otherItems.length === 0 ? (
+            <section className="rp-empty" role="status">
+              <span className="rp-empty-icon" aria-hidden="true" />
+              <p>{EMPTY_ITEMS_HINT}</p>
+            </section>
+          ) : (
+            <div className="rp-list">
+              {otherItems.map((item) => (
+                <OisCard key={item.id} item={item} onReplay={handleReplay} />
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
 
       {!isDemo ? (
         <PlanSection plan={plan} planError={planError} onGoTraining={onGoTraining} />

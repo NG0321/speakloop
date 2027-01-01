@@ -19,6 +19,16 @@ import {
 const SAMPLE_INTERVAL_MS = 200;
 const FRAME_WIDTH = 64;
 const FRAME_HEIGHT = 48;
+// Small local stills captured during the recording for the report's
+// "朗读瞬间" strip. They stay as JPEG data URLs in memory on the device and
+// are never uploaded; only the six aggregate numbers are sent to the backend.
+const SNAPSHOT_WIDTH = 192;
+const SNAPSHOT_HEIGHT = 144;
+const SNAPSHOT_JPEG_QUALITY = 0.72;
+const MAX_SNAPSHOTS = 8;
+const DEFAULT_SNAPSHOT_INTERVAL_MS = 6000;
+const MIN_SNAPSHOT_INTERVAL_MS = 2500;
+const MAX_SNAPSHOT_INTERVAL_MS = 15000;
 
 export class VisualAnalysisError extends Error {
   constructor(code, message) {
@@ -50,6 +60,45 @@ function resolveLandmarkSource() {
   return source;
 }
 
+/** Map a getUserMedia rejection to one of the readable VisualAnalysisError codes. */
+function classifyCameraError(error) {
+  const name = error && error.name ? error.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return new VisualAnalysisError('VISUAL_PERMISSION_DENIED', name);
+  }
+  if (
+    name === 'NotFoundError' ||
+    name === 'OverconstrainedError' ||
+    name === 'NotReadableError'
+  ) {
+    return new VisualAnalysisError('VISUAL_NO_DEVICE', name);
+  }
+  return new VisualAnalysisError('VISUAL_UNKNOWN', name || 'getUserMedia failed');
+}
+
+/**
+ * Ask for camera permission only: opens the stream briefly and releases it
+ * at once, so the camera light is not kept on before recording starts.
+ */
+export async function requestCameraPermission() {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.mediaDevices ||
+    !navigator.mediaDevices.getUserMedia
+  ) {
+    throw new VisualAnalysisError('VISUAL_UNSUPPORTED', 'mediaDevices unavailable');
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 320, height: 240 },
+      audio: false,
+    });
+    stream.getTracks().forEach((track) => track.stop());
+  } catch (error) {
+    throw classifyCameraError(error);
+  }
+}
+
 export class LocalVisualAnalyzer {
   constructor() {
     this.video = null;
@@ -62,10 +111,28 @@ export class LocalVisualAnalyzer {
     this.lastGray = null;
     this.landmarkSource = null;
     this.modelFailed = false;
+    this.snapshots = [];
+    this.lastSnapshotAt = 0;
+    this.snapshotIntervalMs = DEFAULT_SNAPSHOT_INTERVAL_MS;
+    this.snapshotCanvas = null;
+    this.snapshotContext = null;
+  }
+
+  configureSnapshots(options = {}) {
+    const hint = Number(options && options.durationHintSec);
+    if (Number.isFinite(hint) && hint > 0) {
+      const spaced = Math.round((hint * 1000) / MAX_SNAPSHOTS);
+      this.snapshotIntervalMs = Math.max(
+        MIN_SNAPSHOT_INTERVAL_MS,
+        Math.min(MAX_SNAPSHOT_INTERVAL_MS, spaced),
+      );
+    } else {
+      this.snapshotIntervalMs = DEFAULT_SNAPSHOT_INTERVAL_MS;
+    }
   }
 
   /** Start sampling. Throws VisualAnalysisError on unsupported / denied paths. */
-  async start() {
+  async start(options = {}) {
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices ||
@@ -75,6 +142,9 @@ export class LocalVisualAnalyzer {
       throw new VisualAnalysisError('VISUAL_UNSUPPORTED', 'mediaDevices unavailable');
     }
 
+    this.configureSnapshots(options);
+    this.snapshots = [];
+    this.lastSnapshotAt = 0;
     this.landmarkSource = resolveLandmarkSource();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -82,20 +152,26 @@ export class LocalVisualAnalyzer {
         audio: false,
       });
     } catch (error) {
-      const name = error && error.name ? error.name : '';
-      if (name === 'NotAllowedError' || name === 'SecurityError') {
-        throw new VisualAnalysisError('VISUAL_PERMISSION_DENIED', name);
-      }
-      if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'NotReadableError') {
-        throw new VisualAnalysisError('VISUAL_NO_DEVICE', name);
-      }
-      throw new VisualAnalysisError('VISUAL_UNKNOWN', name || 'getUserMedia failed');
+      throw classifyCameraError(error);
     }
 
     try {
       this.video = document.createElement('video');
       this.video.muted = true;
+      this.video.defaultMuted = true;
+      this.video.autoplay = true;
       this.video.playsInline = true;
+      this.video.setAttribute('playsinline', '');
+      // Some Android WebViews only decode frames for a video element that is
+      // part of the document; keep it attached but visually hidden.
+      this.video.style.position = 'fixed';
+      this.video.style.left = '-9999px';
+      this.video.style.top = '0';
+      this.video.style.width = '2px';
+      this.video.style.height = '2px';
+      this.video.style.opacity = '0';
+      this.video.setAttribute('aria-hidden', 'true');
+      if (document.body) document.body.appendChild(this.video);
       this.video.srcObject = this.stream;
       // A rejected play() is non-fatal: readyState guards sampling.
       await this.video.play().catch(() => {});
@@ -128,6 +204,50 @@ export class LocalVisualAnalyzer {
     return { modelFailed: this.modelFailed };
   }
 
+  /** Fresh counters and snapshot list on an already running analyzer. */
+  resetSession(options = {}) {
+    this.configureSnapshots(options);
+    this.accumulator = createVisualAccumulator();
+    this.startedAt = Date.now();
+    this.lastGray = null;
+    this.snapshots = [];
+    this.lastSnapshotAt = 0;
+  }
+
+  /** Read-only copy of the local stills captured so far. */
+  getSnapshots() {
+    return this.snapshots.map((item) => ({ ...item }));
+  }
+
+  maybeSnapshot() {
+    if (!this.video || this.video.readyState < 2) return;
+    if (this.snapshots.length >= MAX_SNAPSHOTS) return;
+    const now = Date.now();
+    if (this.snapshots.length > 0 && now - this.lastSnapshotAt < this.snapshotIntervalMs) {
+      return;
+    }
+    try {
+      if (!this.snapshotContext) {
+        this.snapshotCanvas = document.createElement('canvas');
+        this.snapshotCanvas.width = SNAPSHOT_WIDTH;
+        this.snapshotCanvas.height = SNAPSHOT_HEIGHT;
+        this.snapshotContext = this.snapshotCanvas.getContext('2d');
+      }
+      if (!this.snapshotContext) return;
+      this.snapshotContext.drawImage(this.video, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+      const dataUrl = this.snapshotCanvas.toDataURL('image/jpeg', SNAPSHOT_JPEG_QUALITY);
+      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image')) {
+        this.snapshots.push({
+          dataUrl,
+          atSec: Math.round(((now - this.startedAt) / 1000) * 10) / 10,
+        });
+        this.lastSnapshotAt = now;
+      }
+    } catch (error) {
+      // A snapshot failure is non-fatal; sampling and recording continue.
+    }
+  }
+
   sample() {
     if (!this.context || !this.video || this.video.readyState < 2) return;
     try {
@@ -146,6 +266,7 @@ export class LocalVisualAnalyzer {
         }
       }
       accumulateVisualSample(this.accumulator, stats, landmarks);
+      this.maybeSnapshot();
     } catch (error) {
       // One unreadable frame is ignored; recording continues.
     }
@@ -163,12 +284,15 @@ export class LocalVisualAnalyzer {
     }
     if (this.video) {
       this.video.srcObject = null;
+      if (this.video.parentNode) this.video.parentNode.removeChild(this.video);
       this.video = null;
     }
     this.canvas = null;
     this.context = null;
     this.lastGray = null;
     this.landmarkSource = null;
+    this.snapshotCanvas = null;
+    this.snapshotContext = null;
     const durationSec = this.startedAt ? (Date.now() - this.startedAt) / 1000 : 0;
     const metrics = finalizeVisualMetrics(this.accumulator, durationSec);
     this.accumulator = null;

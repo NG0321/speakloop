@@ -6,11 +6,11 @@ import { VISUAL_METRIC_KEYS } from './visualMetrics.js';
  */
 
 const METRIC_LABEL = Object.freeze({
-  eye_contact_ratio: '视线落点占比',
-  head_down_ratio: '低头占比',
-  gesture_activity: '动作幅度',
-  expression_variety: '表情变化（可选）',
-  frames_sampled: '抽样帧数',
+  eye_contact_ratio: '看向镜头占比',
+  head_down_ratio: '低头看稿占比',
+  gesture_activity: '手势活跃度',
+  expression_variety: '表情变化',
+  frames_sampled: '采样帧数',
   duration_sec: '分析时长（秒）',
 });
 
@@ -44,7 +44,7 @@ export default function VisualPanel({
       <span className={`vp-status vp-status-${status}`}>{statusLabel}</span>
 
       {enabled && status === 'running' ? (
-        <p className="vp-privacy">本地分析中，不上传画面；仅汇总数值，不保存帧、视频或照片。</p>
+        <p className="vp-privacy">画面只在本机处理、不上传；只把百分比数值发给后端，抓拍仅保存在本机报告里。</p>
       ) : null}
 
       {message ? <p className="vp-message" role="status">{message}</p> : null}

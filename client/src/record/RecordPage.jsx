@@ -153,14 +153,23 @@ export default function RecordPage({
               <button type="button" className="btn btn-ghost btn-block" onClick={onEnterTeleprompter}>
                 全屏提词看稿
               </button>
+              {visual && visual.enabled ? (
+                <p className="rec-cam-hint" role="status">
+                  {visual.status === 'running'
+                    ? '摄像头辅助：正在本机采样，结束时会留下几张朗读抓拍（画面不上传）'
+                    : visual.status === 'degraded'
+                      ? `摄像头辅助未采集：${visual.message || '已降级，不影响录音'}`
+                      : `摄像头辅助：${visual.statusLabel}`}
+                </p>
+              ) : null}
             </>
           ) : null}
 
           {phase === 'requesting' ? (
             <div className="rec-state">
               <span className="spinner" aria-hidden="true" />
-              <strong>正在申请麦克风权限…</strong>
-              <span>如果弹出授权提示，请选择「允许」</span>
+              <strong>正在准备录音设备…</strong>
+              <span>如果弹出麦克风或摄像头授权提示，请选择「允许」</span>
             </div>
           ) : null}
 
@@ -362,7 +371,7 @@ export default function RecordPage({
                   metrics={visual.metrics}
                   devInjected={visual.devInjected}
                   onToggle={visual.toggle}
-                  onRetry={visual.start}
+                  onRetry={visual.retry}
                   onInjectDev={visual.injectDevMetrics}
                 />
               </div>

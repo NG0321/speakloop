@@ -110,8 +110,12 @@ export default function TeleprompterPage({
       {busy ? (
         <div className="prompt-overlay" role="status">
           <span className="spinner" aria-hidden="true" />
-          <strong>{phase === 'requesting' ? '正在申请麦克风权限…' : '正在上传录音并生成诊断报告…'}</strong>
-          <span>完成后会自动打开报告</span>
+          <strong>{phase === 'requesting' ? '正在准备录音设备…' : '正在上传录音并生成诊断报告…'}</strong>
+          <span>
+            {phase === 'requesting'
+              ? '如弹出麦克风或摄像头授权提示，请选择「允许」'
+              : '完成后会自动打开报告'}
+          </span>
         </div>
       ) : null}
 

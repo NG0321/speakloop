@@ -1,0 +1,288 @@
+/* Login page and account-related styles (account prefixed). */
+
+.login-page {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+}
+
+.login-top {
+  display: flex;
+  align-items: center;
+}
+
+.login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+
+.login-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.login-logo svg {
+  width: 26px;
+  height: 26px;
+}
+
+.login-brand h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.login-brand p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.login-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.login-field input,
+.login-server-body input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+}
+
+.login-field input:focus,
+.login-server-body input:focus {
+  border-color: var(--brand);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.login-code-row {
+  display: flex;
+  gap: 8px;
+}
+
+.login-code-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.login-code-btn {
+  flex: none;
+  height: 46px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.login-demo-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: #1e40af;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.login-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.login-privacy {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11.5px;
+  color: #8191a6;
+  line-height: 1.7;
+}
+
+.login-server {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.login-server-toggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #8191a6;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.6;
+  word-break: break-all;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.login-server-body {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-server-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.login-server-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.login-server-msg {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+/* ---------- Me tab account card ---------- */
+
+.me-account-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+}
+
+.me-account-card .me-profile-text {
+  flex: 1;
+}
+
+.me-account-card .me-profile-text strong {
+  font-size: 17px;
+}
+
+.me-account-note {
+  font-size: 11.5px;
+  opacity: 0.82;
+  line-height: 1.5;
+}
+
+.me-account-btn {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: var(--brand-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.me-account-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- Login hint inside report page ---------- */
+
+.rp-save-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.rp-save-note button {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: none;
+  background: var(--amber);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rp-save-ok {
+  margin: 0;
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.6;
+}

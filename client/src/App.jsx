@@ -28,10 +28,17 @@ import RecordPage from './record/RecordPage.jsx';
 import TeleprompterPage from './record/TeleprompterPage.jsx';
 import ReportsTab from './reports/ReportsTab.jsx';
 import MePage from './me/MePage.jsx';
+import LoginPage from './account/LoginPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
 import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
+import { fetchMe } from './api/auth.js';
+import {
+  listAccountReports,
+  patchAccountReport,
+  saveAccountReport,
+} from './storage/accountStore.js';
 
 // UI-only helper: upsert one skill_state into a GET /skills items array.
 // Replace an existing skill_id, otherwise append. No contract field is
@@ -45,10 +52,81 @@ function upsertSkillItem(items, updated) {
 }
 
 // Contract section 9: anonymous placeholder session id, no personal data.
-const SESSION_ID = 'sess-0001';
+// Guests use sess-0001; a signed-in account uses sess-<user_id> so backend
+// skill state and history stay per account while the container is alive.
+const GUEST_SESSION_ID = 'sess-0001';
+const AUTH_STORAGE_KEY = 'speakloop.auth.v1';
 const DEFAULT_REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
 const ROOT_ROUTE = { name: 'record' };
 const TAB_ROUTE_NAMES = new Set(['record', 'training', 'reports', 'me']);
+
+function sessionIdFor(account) {
+  return account && account.user_id ? `sess-${account.user_id}` : GUEST_SESSION_ID;
+}
+
+function readStoredAuth() {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.token && parsed.user && parsed.user.user_id) return parsed;
+  } catch (_) {
+    /* corrupted or unavailable storage */
+  }
+  return null;
+}
+
+function writeStoredAuth(auth) {
+  try {
+    if (auth) window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+    else window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+// Shape persisted in IndexedDB for one account report (local media included).
+function recordFromEntry(entry, userKey) {
+  return {
+    id: entry.id,
+    userKey,
+    createdAt: entry.createdAt,
+    referenceText: entry.referenceText || '',
+    data: entry.data,
+    plan: entry.plan || null,
+    planError: entry.planError || '',
+    audioBlob: entry.audioBlob || null,
+    frames: Array.isArray(entry.frames) ? entry.frames : [],
+    visualMetrics: entry.visualMetrics || null,
+    visualError: entry.visualError || '',
+  };
+}
+
+function entryFromRecord(record) {
+  let audioUrl = null;
+  if (record.audioBlob) {
+    try {
+      audioUrl = URL.createObjectURL(record.audioBlob);
+    } catch (_) {
+      audioUrl = null;
+    }
+  }
+  return {
+    id: record.id,
+    createdAt: record.createdAt,
+    data: record.data,
+    referenceText: record.referenceText || '',
+    audioBlob: record.audioBlob || null,
+    audioUrl,
+    frames: Array.isArray(record.frames) ? record.frames : [],
+    visualMetrics: record.visualMetrics || null,
+    visualError: record.visualError || '',
+    plan: record.plan || null,
+    planError: record.planError || '',
+    isDemo: false,
+    persisted: true,
+  };
+}
 
 const MIC_ERROR_TEXT = {
   NotAllowedError: '麦克风权限被拒绝，请在浏览器地址栏允许后重试。',
@@ -86,6 +164,15 @@ export default function App() {
   const [trainingLoading, setTrainingLoading] = useState(false);
   const [trainingError, setTrainingError] = useState('');
   const [previousSkills, setPreviousSkills] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(false);
+
+  // ---- Account state: signed-in user profile + token stored on this device
+  const [user, setUser] = useState(null);
+  const userRef = useRef(null);
+  userRef.current = user;
+  const sessionId = user ? sessionIdFor(user) : GUEST_SESSION_ID;
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
 
   // ---- In-app navigation stack (pushed into browser history so the Android
   // hardware back button walks back through pages instead of exiting the app).
@@ -102,7 +189,11 @@ export default function App() {
     start: startVisual,
     stop: stopVisual,
     getUploadMetrics,
+    getUploadSnapshots,
   } = visual;
+  // Latest visual state for callbacks that run after the render that created them.
+  const visualStateRef = useRef(visual);
+  visualStateRef.current = visual;
 
   const recorderRef = useRef(null);
   const timerRef = useRef(null);
@@ -113,8 +204,12 @@ export default function App() {
   // for the readable "reached the limit" hint.
   const activeLimitRef = useRef(recordLimitSec);
   // Local object URL for the latest real recording. Used only by ReportPage's
-  // replay control; it is never sent to the backend or persisted.
+  // replay control; it is never sent to the backend as a URL.
   const audioUrlRef = useRef(null);
+  // Visual metrics + local stills captured for the in-flight upload, kept so a
+  // failed upload retry sends the same aggregate numbers and stores the same
+  // snapshots with the report.
+  const pendingVisualRef = useRef(null);
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
 
@@ -132,22 +227,156 @@ export default function App() {
     }, 100);
   }, [clearTimer]);
 
+  // ---- Account: restore a saved login, validate it, load that account's
+  // locally stored reports/media, and migrate guest reports on sign-in.
+  const openLogin = useCallback(() => {
+    navigate({ name: 'login' });
+  }, [navigate]);
+
+  const applyReportPatch = useCallback((reportId, patch) => {
+    setReports((prev) =>
+      prev.map((item) => (item.id === reportId ? { ...item, ...patch } : item)),
+    );
+    const account = userRef.current;
+    if (account) void patchAccountReport(reportId, patch);
+  }, []);
+
   // ---- Fetch the backend's next-step plan after a successful diagnosis.
   // plan values are stored read-only on the report entry; nothing is computed.
-  const fetchPlanForReport = useCallback((reportId, anxiety) => {
-    fetchTrainingToday({ sessionId: SESSION_ID, anxietyBefore: anxiety })
-      .then((plan) => {
-        setReports((prev) =>
-          prev.map((item) => (item.id === reportId ? { ...item, plan } : item)),
-        );
-      })
-      .catch((error) => {
-        const text = describeTrainingError(error);
-        setReports((prev) =>
-          prev.map((item) => (item.id === reportId ? { ...item, planError: text } : item)),
-        );
-      });
+  const fetchPlanForReport = useCallback(
+    (reportId, anxiety) => {
+      fetchTrainingToday({ sessionId: sessionIdRef.current, anxietyBefore: anxiety })
+        .then((plan) => applyReportPatch(reportId, { plan }))
+        .catch((error) => applyReportPatch(reportId, { planError: describeTrainingError(error) }));
+    },
+    [applyReportPatch],
+  );
+
+  const loadAccountReports = useCallback(async (account, mergeWith = []) => {
+    const stored = await listAccountReports(account.user_id);
+    const storedIds = new Set(stored.map((item) => item.id));
+    // Guest / memory-only reports from this session move into the account.
+    const toMigrate = (mergeWith || []).filter(
+      (item) => item && !item.isDemo && !item.persisted && !storedIds.has(item.id),
+    );
+    for (const entry of toMigrate) {
+      await saveAccountReport(recordFromEntry(entry, account.user_id));
+    }
+    const persisted = stored.map(entryFromRecord);
+    const migrated = toMigrate.map((entry) => ({ ...entry, persisted: true }));
+    return [...persisted, ...migrated].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }, []);
+
+  useEffect(() => {
+    const saved = readStoredAuth();
+    if (!saved) return;
+    setUser({ ...saved.user, token: saved.token });
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await fetchMe(saved.token);
+        if (cancelled || !me || !me.user) return;
+        writeStoredAuth({ token: saved.token, user: me.user });
+        setUser((current) =>
+          current && current.user_id === me.user.user_id
+            ? { ...current, ...me.user, token: saved.token }
+            : current,
+        );
+      } catch (error) {
+        // 401 means the token is no longer valid; a network error keeps the
+        // cached profile so the app remains usable offline.
+        if (!cancelled && error && error.status === 401) {
+          writeStoredAuth(null);
+          setUser(null);
+          const before = reportsRef.current;
+          for (const item of before) {
+            if (item && item.persisted && item.audioUrl) {
+              try {
+                URL.revokeObjectURL(item.audioUrl);
+              } catch (_) {
+                /* already revoked */
+              }
+            }
+          }
+          setReports((prev) => prev.filter((item) => !item.persisted));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const accountKey = user ? user.user_id : null;
+  useEffect(() => {
+    if (!accountKey) return undefined;
+    let cancelled = false;
+    setAccountLoading(true);
+    (async () => {
+      try {
+        const entries = await loadAccountReports(userRef.current, reportsRef.current);
+        if (cancelled) return;
+        const keepUrls = new Set(entries.map((item) => item.audioUrl).filter(Boolean));
+        for (const old of reportsRef.current) {
+          if (old && old.audioUrl && !keepUrls.has(old.audioUrl)) {
+            try {
+              URL.revokeObjectURL(old.audioUrl);
+            } catch (_) {
+              /* already revoked */
+            }
+          }
+        }
+        setReports(entries);
+        setTrainingData(null);
+        setTrainingIsDemo(false);
+        setPreviousSkills(null);
+        setTrainingError('');
+      } finally {
+        if (!cancelled) setAccountLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountKey, loadAccountReports]);
+
+  const handleLoggedIn = useCallback(
+    async (token, profile) => {
+      const nextUser = { ...profile, token };
+      writeStoredAuth({ token, user: profile });
+      setUser(nextUser);
+      // Return to the page that opened the login screen (history back keeps
+      // the hardware back stack consistent); fall back to the Me tab.
+      if (routeRef.current && routeRef.current.name === 'login') {
+        back();
+      }
+    },
+    [back],
+  );
+
+  const handleLogout = useCallback(() => {
+    writeStoredAuth(null);
+    setUser(null);
+    setTrainingData(null);
+    setTrainingIsDemo(false);
+    setPreviousSkills(null);
+    setTrainingError('');
+    const before = reportsRef.current;
+    for (const item of before) {
+      if (item && item.persisted && item.audioUrl) {
+        try {
+          URL.revokeObjectURL(item.audioUrl);
+        } catch (_) {
+          /* already revoked */
+        }
+      }
+    }
+    setReports((prev) => prev.filter((item) => !item.persisted));
+    const current = routeRef.current;
+    if (current && (current.name === 'report' || current.name === 'training' || current.name === 'reports')) {
+      navigate({ name: 'me' }, { replace: true });
+    }
+  }, [navigate]);
 
   const upload = useCallback(
     async (blob) => {
@@ -162,32 +391,45 @@ export default function App() {
       abortRef.current = controller;
       setPhase('uploading');
       setMessage('');
+      const visualInfo = pendingVisualRef.current || { metrics: null, frames: [], error: '' };
       try {
         const payload = await postDiagnose({
           blob,
-          sessionId: SESSION_ID,
+          sessionId: sessionIdRef.current,
           referenceText: referenceText.trim(),
           scenarioParams,
           anxietyBefore,
-          // P1: optional JSON string of aggregated numbers, or undefined when
-          // camera analysis was never enabled (original request unchanged).
-          visualMetrics: getUploadMetrics(),
+          // P1: optional aggregated numbers only (never frames or video), or
+          // undefined when camera analysis was not enabled for this recording.
+          visualMetrics: visualInfo.metrics || undefined,
           signal: controller.signal,
         });
         logDiagnosisResult(payload);
 
         const reportId = `report-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const account = userRef.current;
         const entry = {
           id: reportId,
           createdAt: Date.now(),
           data: payload,
+          referenceText: referenceText.trim(),
+          audioBlob: blob,
           audioUrl: audioUrlRef.current || null,
+          frames: Array.isArray(visualInfo.frames) ? visualInfo.frames : [],
+          visualMetrics: visualInfo.metrics || null,
+          visualError: visualInfo.error || '',
           plan: null,
           planError: '',
           isDemo: false,
+          persisted: Boolean(account),
         };
+        if (account) {
+          // Saved on this device under the signed-in account (IndexedDB).
+          void saveAccountReport(recordFromEntry(entry, account.user_id));
+        }
         setReports((prev) => [entry, ...prev]);
         setPendingBlob(null);
+        pendingVisualRef.current = null;
         setPhase('done');
         setMessage('');
 
@@ -213,7 +455,6 @@ export default function App() {
       referenceText,
       scenarioParams,
       anxietyBefore,
-      getUploadMetrics,
       navigate,
       fetchPlanForReport,
     ],
@@ -222,9 +463,25 @@ export default function App() {
   const finalizeRecording = useCallback(
     (reason) => {
       clearTimer();
-      // Finish local sampling before the upload; only aggregated numbers are
-      // kept. No frame, video or photo is ever sent to the backend.
+      // Finish local sampling before the upload. The backend only receives the
+      // aggregate numbers; the small local stills stay on this device and are
+      // attached to the local report entry for the report page.
       stopVisual();
+      const visualMetrics = getUploadMetrics();
+      const visualFrames = getUploadSnapshots();
+      const vs = visualStateRef.current;
+      let visualError = '';
+      if (vs && vs.enabled && !visualMetrics) {
+        visualError =
+          vs.status === 'degraded' && vs.message
+            ? vs.message
+            : '摄像头未采集到有效画面，本次没有镜头数据。';
+      }
+      pendingVisualRef.current = {
+        metrics: visualMetrics || null,
+        frames: Array.isArray(visualFrames) ? visualFrames : [],
+        error: visualError,
+      };
       setPaused(false);
       const recorder = recorderRef.current;
       if (!recorder) return;
@@ -248,12 +505,13 @@ export default function App() {
       setPendingBlob(blob);
       upload(blob);
     },
-    [clearTimer, upload, stopVisual],
+    [clearTimer, upload, stopVisual, getUploadMetrics, getUploadSnapshots],
   );
 
   const handleTrackEnded = useCallback(() => {
     clearTimer();
     stopVisual();
+    pendingVisualRef.current = null;
     setPaused(false);
     const recorder = recorderRef.current;
     if (recorder) {
@@ -291,16 +549,18 @@ export default function App() {
       }
       clearTimer();
       setPendingBlob(null);
+      pendingVisualRef.current = null;
       setElapsedSec(0);
       setPaused(false);
       setMessage('');
       setPhase('requesting');
 
-      // P1: start local camera sampling alongside the audio recording. Any
-      // unsupported / denied / model failure degrades inside the hook and never
-      // blocks the microphone or the upload.
-      if (visualEnabled && visualStatus !== 'running') {
-        void startVisual();
+      // P1: open the camera when recording actually starts. Any unsupported /
+      // denied / model failure degrades inside the hook and never blocks the
+      // microphone or the upload. The chosen duration limit tells the sampler
+      // how to space the local stills across the recording.
+      if (visualEnabled) {
+        await startVisual({ durationHintSec: recordLimitSec });
       }
 
       const recorder = new WavRecorder();
@@ -316,6 +576,8 @@ export default function App() {
         startTimer();
         if (fullscreen) navigate({ name: 'teleprompter' });
       } catch (error) {
+        stopVisual();
+        pendingVisualRef.current = null;
         recorder.cancel();
         recorderRef.current = null;
         setPhase('idle');
@@ -329,8 +591,8 @@ export default function App() {
       clearTimer,
       startTimer,
       visualEnabled,
-      visualStatus,
       startVisual,
+      stopVisual,
       navigate,
     ],
   );
@@ -390,9 +652,9 @@ export default function App() {
     setTrainingError('');
     try {
       const [skills, drills, today] = await Promise.all([
-        fetchSkills(),
+        fetchSkills(sessionId),
         fetchDrills(),
-        fetchTrainingToday({ sessionId: SESSION_ID, anxietyBefore }),
+        fetchTrainingToday({ sessionId, anxietyBefore }),
       ]);
       setTrainingData({ skills, drills, today });
       setTrainingIsDemo(false);
@@ -402,7 +664,7 @@ export default function App() {
     } finally {
       setTrainingLoading(false);
     }
-  }, [anxietyBefore]);
+  }, [anxietyBefore, sessionId]);
 
   const goTab = useCallback(
     (tab) => {
@@ -449,14 +711,14 @@ export default function App() {
       fresh = MOCK_SKILLS_AFTER;
     } else {
       try {
-        fresh = await fetchSkills();
+        fresh = await fetchSkills(sessionId);
       } catch (error) {
         throw new Error(describeTrainingError(error));
       }
     }
     setPreviousSkills(current);
     setTrainingData((bundle) => (bundle ? { ...bundle, skills: fresh } : bundle));
-  }, [trainingData, trainingIsDemo]);
+  }, [trainingData, trainingIsDemo, sessionId]);
 
   const handleSubmitDrill = useCallback(
     async (drillId, passed) => {
@@ -472,7 +734,7 @@ export default function App() {
         response = passed ? MOCK_SUBMIT_PASSED : MOCK_SUBMIT_DEGRADED;
       } else {
         try {
-          response = await submitDrill({ drillId, sessionId: SESSION_ID, passed });
+          response = await submitDrill({ drillId, sessionId, passed });
         } catch (error) {
           throw new Error(describeTrainingError(error));
         }
@@ -494,7 +756,7 @@ export default function App() {
 
       if (!trainingIsDemo) {
         try {
-          const fresh = await fetchSkills();
+          const fresh = await fetchSkills(sessionId);
           setPreviousSkills(before);
           setTrainingData((bundle) => (bundle ? { ...bundle, skills: fresh } : bundle));
         } catch (error) {
@@ -504,7 +766,7 @@ export default function App() {
 
       return response;
     },
-    [trainingIsDemo, trainingData],
+    [trainingIsDemo, trainingData, sessionId],
   );
 
   // ---- Report history / demo report entries --------------------------------
@@ -658,6 +920,7 @@ export default function App() {
         {route.name === 'reports' ? (
           <ReportsTab
             reports={reports}
+            loggedIn={Boolean(user)}
             onOpen={openReportById}
             onStartTest={() => goTab('record')}
           />
@@ -665,15 +928,22 @@ export default function App() {
 
         {route.name === 'me' ? (
           <MePage
+            user={user}
             reportCount={reports.length}
             latestOverall={
               reports[0] && reports[0].data ? reports[0].data.overall_scaffold_level : null
             }
+            onOpenLogin={openLogin}
+            onLogout={handleLogout}
             onOpenDemoReport={() => openDemoReport(MOCK_DIAGNOSIS_RESULT)}
             onOpenDemoVisual={() => openDemoReport(DEV_VISUAL_REPORT_RESULT)}
             onOpenDemoTraining={() => openTrainingDemo(MOCK_TRAINING_DATA)}
             onOpenDemoTrainingLow={() => openTrainingDemo(MOCK_TRAINING_DATA_LOW)}
           />
+        ) : null}
+
+        {route.name === 'login' ? (
+          <LoginPage onBack={back} onLoggedIn={handleLoggedIn} />
         ) : null}
 
         {route.name === 'report' ? (
@@ -684,9 +954,22 @@ export default function App() {
               audioUrl={activeReport.audioUrl || null}
               plan={activeReport.plan}
               planError={activeReport.planError || ''}
+              visualMetrics={activeReport.visualMetrics || null}
+              visualFrames={activeReport.frames || []}
+              visualError={activeReport.visualError || ''}
+              savedToAccount={Boolean(activeReport.persisted)}
+              loggedIn={Boolean(user)}
+              onOpenLogin={openLogin}
               onBack={back}
               onGoTraining={() => goTab('training')}
             />
+          ) : accountLoading ? (
+            <main className="tab-page">
+              <div className="state-card" role="status">
+                <span className="spinner" aria-hidden="true" />
+                <strong>正在载入账号里的报告…</strong>
+              </div>
+            </main>
           ) : (
             <main className="tab-page">
               <div className="state-card state-error" role="alert">

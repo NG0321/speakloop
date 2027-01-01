@@ -132,7 +132,11 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 
 返回当前 SkillState 列表，用于掌握矩阵与间隔复习队列。
 
-**请求字段**：无。
+**请求字段**（query）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `session_id` | str \| None | 否 | 按账号会话隔离技能状态；示例 `sess-0001`（游客默认），登录账号使用 `sess-<user_id>`；省略时等价于 `sess-0001` |
 
 **响应字段**
 
@@ -379,3 +383,69 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
   "reason": "高焦虑（5），仅选 L1/L2 微练习并移除完整演讲任务；近期常见问题：填充词密集、长停顿。"
 }
 ```
+
+---
+
+## 7. 手机号登录（HTTP 层扩展，不改变契约第 4 节数据结构）
+
+> 目的：让每位用户拥有自己的账号，并把录音、镜头抓拍与诊断报告保存在本机账号下。
+> 后端不保存完整手机号，只保留脱敏号码（`138****5678`）与由手机号加盐哈希得到的账号编号；v1 不接真实短信网关，默认演示模式（`SPEAKLOOP_SMS_MODE=demo`）下验证码直接放在响应里返回，**不会真实发送短信**。
+> 登录后客户端用 `sess-<user_id>` 作为 `session_id` 调用 `/diagnose`、`/skills`、`/training/today`、`/drills/{id}/submit`，使后端内存中的技能状态与诊断历史按账号隔离；未登录仍使用 `sess-0001`。登录令牌为 HMAC 签名（服务重启后仍有效），账号会话内的练习数据在后端仍为内存态。
+
+### 7.1 POST /auth/send-code
+
+**请求字段**（JSON）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `phone` | str | 是 | 11 位大陆手机号（允许空格/短横线与 `+86` 前缀）；格式错误返回 400 `INVALID_REQUEST` |
+
+**响应字段**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `phone_masked` | str | 脱敏手机号，如 `138****5678` |
+| `expires_in` | int | 验证码有效期（秒，300） |
+| `demo_mode` | bool | 是否演示模式 |
+| `demo_code` | str \| None | 演示模式下为 6 位验证码；真实短信模式下为 null |
+
+**错误码**：`INVALID_REQUEST` / `SCHEMA_VALIDATION_ERROR` / `PIPELINE_FAILURE`
+
+### 7.2 POST /auth/login
+
+**请求字段**（JSON）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `phone` | str | 是 | 手机号 |
+| `code` | str | 是 | 验证码；错误或过期返回 400 `INVALID_REQUEST` |
+| `nickname` | str \| None | 否 | 昵称，最长 20 字，默认「演讲练习者」 |
+
+**响应字段**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `token` | str | Bearer 令牌（30 天有效） |
+| `user.user_id` | str | 账号编号，形如 `u-1a2b3c4d5e` |
+| `user.phone_masked` | str | 脱敏手机号 |
+| `user.nickname` | str | 昵称 |
+| `user.created_at` | str | 账号创建时间（UTC ISO 字符串） |
+
+**示例响应**
+
+```json
+{
+  "token": "v1.eyJ1aWQiOiJ1LTFhMmIzYzRkNWUiLCJleHAiOjE3OTk5OTk5OTl9.0f3a...",
+  "user": { "user_id": "u-1a2b3c4d5e", "phone_masked": "138****5678", "nickname": "小明", "created_at": "2026-01-01T00:00:00Z" }
+}
+```
+
+### 7.3 GET /auth/me
+
+**请求头**：`Authorization: Bearer <token>`
+
+**响应字段**：`{ "user": { user_id, phone_masked, nickname, created_at } }`
+
+**错误码**：`INVALID_REQUEST`（401，令牌缺失/无效/过期） / `PIPELINE_FAILURE`
+
+> 客户端本地（IndexedDB，按 `user_id` 分区）保存该账号的诊断报告、录音 WAV、镜头抓拍与培养方案；退出登录不会删除本机数据，重新登录同一手机号即可看到。
