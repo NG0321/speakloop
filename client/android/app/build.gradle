@@ -13,6 +13,8 @@ chaquopy {
             install "uvicorn>=0.27,<1.0"
             // Pinned to match the bundled pydantic-core Android wheel.
             install "pydantic==2.12.0"
+            // Required by FastAPI multipart form parsing for POST /diagnose.
+            install "python-multipart>=0.0.9,<1.0"
         }
     }
 }

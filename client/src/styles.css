@@ -43,6 +43,9 @@ html,
 body,
 #root {
   min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -50,6 +53,15 @@ body {
   background: var(--bg);
   color: var(--ink);
   overscroll-behavior-y: none;
+  overflow-wrap: break-word;
+}
+
+.tab-page,
+.me-card,
+.me-account-card,
+.me-stat {
+  min-width: 0;
+  max-width: 100%;
 }
 
 button,
@@ -559,13 +571,16 @@ button:disabled {
 
 .me-quick-links button {
   min-height: 42px;
-  padding: 0 12px;
+  padding: 8px 12px;
   border: 1px solid #cddcff;
   border-radius: var(--radius-sm);
   background: var(--brand-soft);
   color: var(--brand-strong);
   font-size: 12.5px;
   font-weight: 700;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
   text-align: left;
 }
 
@@ -635,6 +650,13 @@ button:disabled {
   font-size: 13px;
   color: #475569;
   line-height: 1.6;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .me-dev summary {
@@ -679,12 +701,15 @@ button:disabled {
 
 .sheet {
   width: 100%;
-  max-width: 520px;
+  max-width: min(520px, 100vw);
+  min-width: 0;
+  box-sizing: border-box;
   background: #ffffff;
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(20px + var(--safe-bottom));
   box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.2);
   animation: slideUp 0.22s ease;
+  overflow-wrap: anywhere;
 }
 
 .sheet h3 {

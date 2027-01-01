@@ -173,7 +173,7 @@ export default function MePage({
         />
       ) : null}
 
-      <p className="me-version">SpeakLoop · 第二十届软创大赛 · 契约版本 v1.3</p>
+      <p className="me-version">SpeakLoop · 第二十届软创大赛 · 契约版本 v1.4</p>
     </main>
   );
 }
