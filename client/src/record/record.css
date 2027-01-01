@@ -890,3 +890,130 @@
     padding-right: 18px;
   }
 }
+
+/* Scenario picker: clickable header label, saved-scenario tiles, clear row. */
+.rec-scene-jump {
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--brand-strong, var(--brand));
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rec-scene-jump::after {
+  content: '⌄';
+  font-size: 11px;
+  line-height: 1;
+}
+
+.rec-scene-slot {
+  position: relative;
+  min-width: 0;
+}
+
+.rec-scene-slot .rec-scene-opt {
+  width: 100%;
+}
+
+.rec-scene-del {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.rec-scene-del.is-armed {
+  border-color: #f0b4ad;
+  background: #fdecea;
+  color: #b42318;
+  font-size: 10px;
+}
+
+.rec-scene-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rec-scene-foot .rec-scene-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rec-scene-clear {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.rec-scene-save {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-scene-save > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3d424a;
+}
+
+.rec-scene-save-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rec-scene-save-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.rec-scene-save-row .btn {
+  flex: none;
+  min-height: 40px;
+}
+
+.rec-scene-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.rec-scene-save-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}

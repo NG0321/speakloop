@@ -225,3 +225,30 @@
 .ld-empty {
   color: var(--muted);
 }
+
+/* Keep the back button visible while scrolling the saved-items list. */
+.ld-page .ld-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: var(--bg);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ld-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ld-item-actions .ld-item-open {
+  margin-top: 0;
+}
+
+.ld-item-actions .ci-btn {
+  min-height: 34px;
+  font-size: 12px;
+}

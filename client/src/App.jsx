@@ -42,6 +42,7 @@ import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
 import {
   listAccountReports,
   patchAccountReport,
+  removeAccountReport,
   saveAccountReport,
 } from './storage/accountStore.js';
 import WelcomeScreen from './onboarding/WelcomeScreen.jsx';
@@ -108,6 +109,7 @@ function recordFromEntry(entry, userKey) {
     planError: entry.planError || '',
     audioBlob: entry.audioBlob || null,
     frames: Array.isArray(entry.frames) ? entry.frames : [],
+    videos: Array.isArray(entry.videos) ? entry.videos : [],
     visualMetrics: entry.visualMetrics || null,
     visualError: entry.visualError || '',
   };
@@ -130,6 +132,7 @@ function entryFromRecord(record) {
     audioBlob: record.audioBlob || null,
     audioUrl,
     frames: Array.isArray(record.frames) ? record.frames : [],
+    videos: Array.isArray(record.videos) ? record.videos : [],
     visualMetrics: record.visualMetrics || null,
     visualError: record.visualError || '',
     plan: record.plan || null,
@@ -286,6 +289,7 @@ export default function App() {
     stop: stopVisual,
     getUploadMetrics,
     getUploadSnapshots,
+    getUploadVideos,
   } = visual;
   // Latest visual state for callbacks that run after the render that created them.
   const visualStateRef = useRef(visual);
@@ -437,6 +441,40 @@ export default function App() {
     void patchAccountReport(reportId, patch);
   }, []);
 
+  // Delete the recorded camera video of one report (blob removed from this
+  // device only; metrics and OIS text stay intact).
+  const handleDeleteVideo = useCallback((reportId) => {
+    if (!reportId) return;
+    setReports((prev) =>
+      prev.map((item) => (item.id === reportId ? { ...item, videos: [] } : item)),
+    );
+    void patchAccountReport(reportId, { videos: [] });
+  }, []);
+
+  // Delete one whole report from memory + this device's IndexedDB, together
+  // with its audio recording and camera video.
+  const handleDeleteReport = useCallback(
+    async (reportId) => {
+      if (!reportId || reportId === 'demo-report') return;
+      const target = reportsRef.current.find((item) => item.id === reportId);
+      if (target && target.audioUrl) {
+        try {
+          URL.revokeObjectURL(target.audioUrl);
+        } catch (_) {
+          /* already revoked */
+        }
+      }
+      await removeAccountReport(reportId);
+      setReports((prev) => prev.filter((item) => item.id !== reportId));
+      const current = routeRef.current;
+      if (current && current.name === 'report' && current.reportId === reportId) {
+        if (stackRef.current.length > 1) back();
+        else navigate({ name: 'reports' }, { replace: true });
+      }
+    },
+    [back, navigate],
+  );
+
   // ---- Fetch the backend's next-step plan after a successful diagnosis.
   // plan values are stored read-only on the report entry; nothing is computed.
   const fetchPlanForReport = useCallback(
@@ -505,7 +543,7 @@ export default function App() {
       abortRef.current = controller;
       setPhase('uploading');
       setMessage('');
-      const visualInfo = pendingVisualRef.current || { metrics: null, frames: [], error: '' };
+      const visualInfo = pendingVisualRef.current || { metrics: null, frames: [], videos: [], error: '' };
       try {
         const payload = await postDiagnose({
           blob,
@@ -529,6 +567,7 @@ export default function App() {
           audioBlob: blob,
           audioUrl: audioUrlRef.current || null,
           frames: Array.isArray(visualInfo.frames) ? visualInfo.frames : [],
+          videos: Array.isArray(visualInfo.videos) ? visualInfo.videos : [],
           visualMetrics: visualInfo.metrics || null,
           visualError: visualInfo.error || '',
           plan: null,
@@ -580,6 +619,7 @@ export default function App() {
       stopVisual();
       const visualMetrics = getUploadMetrics();
       const visualFrames = getUploadSnapshots();
+      const visualVideos = await getUploadVideos();
       const vs = visualStateRef.current;
       let visualError = '';
       if (vs && vs.enabled && !visualMetrics) {
@@ -591,6 +631,7 @@ export default function App() {
       pendingVisualRef.current = {
         metrics: visualMetrics || null,
         frames: Array.isArray(visualFrames) ? visualFrames : [],
+        videos: Array.isArray(visualVideos) ? visualVideos : [],
         error: visualError,
       };
       setPaused(false);
@@ -618,7 +659,7 @@ export default function App() {
       setPendingBlob(blob);
       upload(blob);
     },
-    [clearTimer, upload, stopVisual, getUploadMetrics, getUploadSnapshots],
+    [clearTimer, upload, stopVisual, getUploadMetrics, getUploadSnapshots, getUploadVideos],
   );
 
   const handleTrackEnded = useCallback(async () => {
@@ -805,13 +846,17 @@ export default function App() {
     back();
   }, [phase, back]);
 
-  const handleConsentFullscreen = useCallback(() => {
-    prepareRecording({ fullscreen: true });
-  }, [prepareRecording]);
-
-  const handleConsentDirect = useCallback(() => {
-    prepareRecording({ fullscreen: false });
-  }, [prepareRecording]);
+  // 「开始前确认」sheet: one 「开始录音」 button starts mic + camera right away
+  // with the chosen framing and reading layout (no extra stand-by step).
+  const handleConsentStart = useCallback(
+    (mode) => {
+      const fullscreen = mode === 'fullscreen';
+      startModeRef.current = fullscreen ? 'fullscreen' : 'direct';
+      startFramingRef.current = cameraFramingRef.current === 'head' ? 'head' : 'half';
+      void beginRecording({ fullscreen });
+    },
+    [beginRecording],
+  );
 
   const handleConsentCancel = useCallback(() => {
     back();
@@ -886,6 +931,18 @@ export default function App() {
     if (preset) setScenarioParams({ ...preset.params });
   }, []);
 
+  // Saved / default scenario values: also only the five frozen fields.
+  const applyScenarioParams = useCallback((params) => {
+    if (!params || typeof params !== 'object') return;
+    setScenarioParams({
+      time_pressure: params.time_pressure,
+      audience_size: params.audience_size,
+      noise_level: params.noise_level,
+      interruption: Boolean(params.interruption),
+      qa_pressure: Boolean(params.qa_pressure),
+    });
+  }, []);
+
   // ---- Training tab ---------------------------------------------------------
   const loadLiveTraining = useCallback(async () => {
     setTrainingLoading(true);
@@ -929,6 +986,13 @@ export default function App() {
     },
     [navigate, loadLiveTraining, trainingIsDemo],
   );
+
+  // Visible back buttons on tab pages: walk the in-app stack when there is a
+  // previous page, otherwise fall back to the speech-test home tab.
+  const goBackSmart = useCallback(() => {
+    if (stackRef.current.length > 1) back();
+    else navigate({ name: 'record' });
+  }, [back, navigate]);
 
   const openTrainingDemo = useCallback(
     (bundle) => {
@@ -1124,6 +1188,7 @@ export default function App() {
             scenarioParams={scenarioParams}
             onScenarioChange={updateScenario}
             onScenarioPreset={applyScenarioPreset}
+            onScenarioApply={applyScenarioParams}
             onOpenSettings={() => goTab('me')}
             visual={visual}
             cameraFraming={cameraFraming}
@@ -1139,8 +1204,7 @@ export default function App() {
             canRetry={Boolean(pendingBlob)}
             latestReportId={reports.length > 0 ? reports[0].id : null}
             onRequestStart={handleRequestStart}
-            onConsentFullscreen={handleConsentFullscreen}
-            onConsentDirect={handleConsentDirect}
+            onConsentStart={handleConsentStart}
             onConsentCancel={handleConsentCancel}
             onStartNow={handleStartNow}
             onCancelReady={handleCancelReady}
@@ -1232,6 +1296,7 @@ export default function App() {
             reports={reports}
             loggedIn
             onOpen={openReportById}
+            onDeleteReport={handleDeleteReport}
             onStartTest={() => goTab('record')}
             onOpenStorage={openStorage}
           />
@@ -1243,6 +1308,7 @@ export default function App() {
             onGoTraining={() => goTab('training')}
             onOpenStorage={openStorage}
             onOpenShadow={openShadow}
+            onBack={goBackSmart}
           />
         ) : null}
 
@@ -1259,9 +1325,10 @@ export default function App() {
           <LocalDataPage
             reports={reports}
             loggedIn
-            onBack={back}
+            onBack={goBackSmart}
             onOpenReport={openReportById}
             onOpenLibrary={() => goTab('library')}
+            onDeleteReport={handleDeleteReport}
           />
         ) : null}
 
@@ -1280,6 +1347,7 @@ export default function App() {
             onOpenStorage={openStorage}
             onOpenLibrary={() => openLibrary(null)}
             onReplayGuide={replayGuide}
+            onBack={goBackSmart}
             userKey={LOCAL_ACCOUNT_KEY}
           />
         ) : null}
@@ -1294,6 +1362,7 @@ export default function App() {
               planError={activeReport.planError || ''}
               visualMetrics={activeReport.visualMetrics || null}
               visualFrames={activeReport.frames || []}
+              visualVideos={activeReport.videos || []}
               visualError={activeReport.visualError || ''}
               savedToAccount={Boolean(activeReport.persisted)}
               loggedIn
@@ -1301,6 +1370,8 @@ export default function App() {
               onOpenStorage={openStorage}
               onBack={back}
               onGoTraining={() => goTab('training')}
+              onDeleteVideo={activeReport.id ? () => handleDeleteVideo(activeReport.id) : null}
+              onDeleteReport={activeReport.id ? () => handleDeleteReport(activeReport.id) : null}
             />
           ) : accountLoading ? (
             <main className="tab-page">

@@ -1,4 +1,5 @@
 import { ArrowLeftIcon } from '../components/icons.jsx';
+import ConfirmInline from '../components/ConfirmInline.jsx';
 
 /**
  * On-device data explainer and jump hub.
@@ -27,6 +28,7 @@ export default function LocalDataPage({
   onOpenReport,
   onOpenLogin,
   onOpenLibrary,
+  onDeleteReport,
 }) {
   const list = Array.isArray(reports) ? reports : [];
   const saved = list.filter((item) => item && item.persisted);
@@ -34,6 +36,10 @@ export default function LocalDataPage({
   const audioCount = visible.filter((item) => item.audioBlob || item.audioUrl).length;
   const frameCount = visible.reduce(
     (sum, item) => sum + (Array.isArray(item.frames) ? item.frames.length : 0),
+    0,
+  );
+  const videoCount = visible.reduce(
+    (sum, item) => sum + (Array.isArray(item.videos) ? item.videos.length : 0),
     0,
   );
 
@@ -53,12 +59,12 @@ export default function LocalDataPage({
       <section className="ld-card ld-where">
         <h2>都在这台手机里，不上传</h2>
         <p>
-          每次测试的<strong>录音（WAV）</strong>、<strong>抓拍小视频</strong>、<strong>镜头数值</strong>和
+          每次测试的<strong>录音（WAV）</strong>、<strong>镜头抓拍</strong>、<strong>镜头录像</strong>、<strong>镜头数值</strong>和
           <strong>诊断报告原文</strong>，都保存在 App 的本地数据库（IndexedDB）里：
         </p>
         <ul>
           <li>
-            <code>speakloop-account-db</code>：每份报告、录音、抓拍小视频与培养方案。
+            <code>speakloop-account-db</code>：每份报告、录音、镜头抓拍、镜头录像与培养方案。
           </li>
           <li>
             <code>speakloop-library-db</code>：视频库里的条目（链接，以及本机视频的记录）；从手机选的本机视频文件另存在 App 私有目录 <code>Android/data/com.speakloop.app/files/Movies/library/</code>。
@@ -106,7 +112,8 @@ export default function LocalDataPage({
       <section className="ld-card">
         <h2>本机已保存</h2>
         <p className="ld-summary">
-          当前可查看 {visible.length} 份报告 · {audioCount} 段本机录音 · {frameCount} 段镜头小视频
+          当前可查看 {visible.length} 份报告 · {audioCount} 段本机录音
+          {videoCount > 0 ? ` · ${videoCount} 段镜头录像` : ''} · {frameCount} 段镜头抓拍
         </p>
         {visible.length === 0 ? (
           <p className="ld-empty">还没有保存的报告和录音。完成一次演讲测试后，内容会自动出现在这里。</p>
@@ -114,6 +121,7 @@ export default function LocalDataPage({
           <ul className="ld-items">
             {visible.map((item) => {
               const frames = Array.isArray(item.frames) ? item.frames : [];
+              const videos = Array.isArray(item.videos) ? item.videos : [];
               return (
                 <li className="ld-item" key={item.id}>
                   <div className="ld-item-head">
@@ -141,15 +149,29 @@ export default function LocalDataPage({
                   ) : (
                     <p className="ld-meta">本次没有镜头抓拍。</p>
                   )}
-                  {onOpenReport ? (
-                    <button
-                      type="button"
-                      className="ld-item-open"
-                      onClick={() => onOpenReport(item.id)}
-                    >
-                      打开这份报告 →
-                    </button>
+                  {videos.length > 0 ? (
+                    <p className="ld-meta">
+                      镜头录像 {videos.length} 段（仅在本机；可在报告里查看或删除，删除可释放空间）
+                    </p>
                   ) : null}
+                  <div className="ld-item-actions">
+                    {onOpenReport ? (
+                      <button
+                        type="button"
+                        className="ld-item-open"
+                        onClick={() => onOpenReport(item.id)}
+                      >
+                        打开这份报告 →
+                      </button>
+                    ) : null}
+                    {onDeleteReport ? (
+                      <ConfirmInline
+                        label="删除这份报告"
+                        confirmText="删除后报告、录音和录像会一起从本机移除，无法恢复。"
+                        onConfirm={() => onDeleteReport(item.id)}
+                      />
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

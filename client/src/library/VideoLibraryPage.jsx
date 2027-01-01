@@ -15,6 +15,8 @@ import {
 } from './localVideo.js';
 import { parseVideoLink } from './videoLinks.js';
 import ContextTip from '../onboarding/ContextTip.jsx';
+import ConfirmInline from '../components/ConfirmInline.jsx';
+import { ArrowLeftIcon } from '../components/icons.jsx';
 
 /**
  * In-app example-video platform.
@@ -52,7 +54,7 @@ function formatDate(timestamp) {
 
 const EMPTY_FORM = { title: '', skill: SKILL_CODES[0], url: '', note: '', local: null };
 
-export default function VideoLibraryPage({ initialSkill = null, onGoTraining, onOpenStorage, onOpenShadow }) {
+export default function VideoLibraryPage({ initialSkill = null, onGoTraining, onOpenStorage, onOpenShadow, onBack }) {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +65,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [embed, setEmbed] = useState(null);
+  const [notice, setNotice] = useState('');
   const playingRef = useRef(null);
   const fileInputRef = useRef(null);
   const localRef = useRef(null);
@@ -217,6 +220,7 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
       return;
     }
     setBusy(true);
+    setNotice('');
     try {
       await addVideo({
         skill: form.skill,
@@ -273,18 +277,38 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
     }
   };
 
-  const handleRemove = async (id) => {
+  const handleRemove = async (video) => {
+    if (!video || !video.id) return;
+    const id = video.id;
     if (playingRef.current && playingRef.current.id === id) revokePlaying();
     if (embed && embed.id === id) setEmbed(null);
-    await removeVideo(id);
+    setError('');
+    const removed = await removeVideo(id);
+    if (!removed) {
+      setError('删除失败，请重试。');
+      return;
+    }
+    setNotice(
+      video.kind === 'file'
+        ? `已删除「${video.title}」，本机保存的视频文件也已一并清除。`
+        : `已删除链接「${video.title}」，原网页不受影响。`,
+    );
     await load();
   };
 
   return (
     <main className="tab-page lib-page">
-      <header className="tab-head">
-        <h1>视频库</h1>
-        <p>把好示范存进来，随时对照练习。</p>
+      <header className="tab-head lib-head">
+        {onBack ? (
+          <button type="button" className="lib-back" onClick={onBack} aria-label="返回上一页">
+            <ArrowLeftIcon />
+            <span>返回</span>
+          </button>
+        ) : null}
+        <div>
+          <h1>视频库</h1>
+          <p>把好示范存进来，随时对照练习。</p>
+        </div>
       </header>
 
       <section className="lib-intro">
@@ -436,6 +460,8 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
         </section>
       ) : null}
 
+      {notice ? <p className="lib-notice" role="status">{notice}</p> : null}
+
       <div className="lib-list-head">
         <h2>{filter === 'all' ? '全部视频' : `${filter} 的视频`}（{shown.length}）</h2>
         <a href={bilibiliUrl} target="_blank" rel="noopener noreferrer">去 B 站找示范</a>
@@ -507,7 +533,16 @@ export default function VideoLibraryPage({ initialSkill = null, onGoTraining, on
                     影子跟读
                   </button>
                 ) : null}
-                <button type="button" className="lib-del" onClick={() => handleRemove(video.id)}>删除</button>
+                <ConfirmInline
+                  className="lib-del"
+                  label="删除"
+                  confirmText={
+                    video.kind === 'file'
+                      ? `删除后同时清除本机保存的视频文件${video.size ? `，可释放约 ${formatSize(video.size)}` : ''}，无法恢复。`
+                      : '只删除这条链接记录，不影响原网页。'
+                  }
+                  onConfirm={() => handleRemove(video)}
+                />
               </div>
               {video.kind === 'link' && link && link.canEmbed && embed && embed.id === video.id ? (
                 <>

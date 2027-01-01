@@ -1,6 +1,7 @@
 import { MicIcon, ReportIcon } from '../components/icons.jsx';
 import { levelText } from '../labels.js';
 import ContextTip from '../onboarding/ContextTip.jsx';
+import ConfirmInline from '../components/ConfirmInline.jsx';
 import {
   REPORT_TONES,
   formatReportTimeTitle,
@@ -23,6 +24,7 @@ export default function ReportsTab({
   reports,
   loggedIn = false,
   onOpen,
+  onDeleteReport,
   onStartTest,
   onOpenStorage,
 }) {
@@ -92,6 +94,15 @@ export default function ReportsTab({
                     </span>
                     <span className="report-item-arrow" aria-hidden="true">›</span>
                   </button>
+                  {onDeleteReport ? (
+                    <div className="report-item-del">
+                      <ConfirmInline
+                        label="删除这份报告"
+                        confirmText="删除后报告、录音和录像会一起从本机移除，无法恢复。"
+                        onConfirm={() => onDeleteReport(report.id)}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

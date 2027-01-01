@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MicIcon } from '../components/icons.jsx';
+import { ArrowLeftIcon, MicIcon } from '../components/icons.jsx';
 import { levelShort } from '../labels.js';
 import AvatarPicker from '../account/AvatarPicker.jsx';
 import { getAvatar, removeAvatar, setAvatar } from '../account/avatarStore.js';
@@ -22,6 +22,7 @@ export default function MePage({
   onOpenStorage,
   onOpenLibrary,
   onReplayGuide,
+  onBack,
   userKey = 'guest',
 }) {
   const [avatar, setAvatarState] = useState(() => getAvatar(userKey));
@@ -42,9 +43,17 @@ export default function MePage({
 
   return (
     <main className="tab-page me-page">
-      <header className="tab-head">
-        <h1>我的</h1>
-        <p>本机模式 · 记录都在手机上</p>
+      <header className="tab-head tab-head-row">
+        <div>
+          <h1>我的</h1>
+          <p>本机模式 · 记录都在手机上</p>
+        </div>
+        {onBack ? (
+          <button type="button" className="tab-back-btn" onClick={onBack} aria-label="返回上一页">
+            <ArrowLeftIcon />
+            <span>返回</span>
+          </button>
+        ) : null}
       </header>
 
       <section className="me-account-card">
@@ -75,7 +84,7 @@ export default function MePage({
         <label className="me-setting-row">
           <span className="me-setting-text">
             <strong>测试时默认开启摄像头</strong>
-            <span>录音时拍下最多 6 段约 1 秒的小视频，只看眼神、手势和表情；只拍到头时不评手势。关闭后只录音。</span>
+            <span>录音时同时录下镜头画面（最多保留 2 分钟，只存本机，可在报告里查看或删除），只看眼神、手势和表情；只拍到头时不评手势。关闭后只录音。</span>
           </span>
           <input
             type="checkbox"

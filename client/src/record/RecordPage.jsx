@@ -12,7 +12,15 @@ import {
   TrophyIcon,
 } from '../components/icons.jsx';
 import { DURATION_OPTIONS, countWords, estimateSpeechSeconds } from './duration.js';
-import { SCENARIO_PRESETS, matchPreset, scenarioSummary } from './scenarios.js';
+import { SCENARIO_PRESETS, matchPreset, paramsEqual, scenarioSummary } from './scenarios.js';
+import {
+  CUSTOM_NAME_MAX,
+  MAX_CUSTOM_SCENARIOS,
+  listCustomScenarios,
+  removeCustomScenario,
+  saveCustomScenario,
+} from './scenarioStore.js';
+import { DEFAULT_SCENARIO_PARAMS } from '../api/diagnose.js';
 
 /**
  * 演讲测试首页：参考稿 + 时长 + 紧张度 + 场景 + 镜头 + 录音状态。
@@ -72,6 +80,7 @@ export default function RecordPage({
   scenarioParams,
   onScenarioChange,
   onScenarioPreset,
+  onScenarioApply,
   visual,
   cameraFraming = 'half',
   onFramingChange,
@@ -86,8 +95,7 @@ export default function RecordPage({
   canRetry,
   latestReportId,
   onRequestStart,
-  onConsentFullscreen,
-  onConsentDirect,
+  onConsentStart,
   onConsentCancel,
   onStartNow,
   onCancelReady,
@@ -101,11 +109,43 @@ export default function RecordPage({
   onViewLatest,
 }) {
   const textareaRef = useRef(null);
+  const sceneDetailsRef = useRef(null);
+  const delTimerRef = useRef(null);
   const [refError, setRefError] = useState(false);
-  // Tapping the 「自定义」 tile highlights it without touching the five
-  // contract values; choosing a preset clears it.
+  // Scenario selection:
+  // - forceCustom: the 「自定义」 tile (or a manual edit) is the active choice;
+  // - sceneOpen: the detail panel is expanded (opened by tapping 自定义);
+  // - savedScenarios: user-named scenarios read from this device's storage.
   const [forceCustom, setForceCustom] = useState(false);
-  const activePreset = forceCustom ? 'custom' : matchPreset(scenarioParams);
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const [savedScenarios, setSavedScenarios] = useState(() => listCustomScenarios());
+  const [sceneName, setSceneName] = useState('');
+  const [sceneMsg, setSceneMsg] = useState('');
+  const [confirmDelId, setConfirmDelId] = useState('');
+  // Preferred reading layout chosen in the pre-start sheet.
+  const [viewMode, setViewMode] = useState('direct');
+  const matchedPreset = matchPreset(scenarioParams);
+  const matchedSaved =
+    !forceCustom && matchedPreset === 'custom'
+      ? savedScenarios.find((item) => paramsEqual(item.params, scenarioParams)) || null
+      : null;
+  const isDefaultParams = !forceCustom && matchedPreset === 'custom' && !matchedSaved
+    && paramsEqual(scenarioParams, DEFAULT_SCENARIO_PARAMS);
+  const activeKey = forceCustom
+    ? 'custom'
+    : matchedPreset !== 'custom'
+      ? matchedPreset
+      : matchedSaved
+        ? matchedSaved.id
+        : 'none';
+  const sceneLabel =
+    activeKey === 'custom'
+      ? '自定义'
+      : activeKey === 'none'
+        ? '未选（默认）'
+        : matchedSaved
+          ? matchedSaved.name
+          : SCENE_SHORT[activeKey] || '';
   const wordCount = countWords(referenceText);
   const estimateSec = estimateSpeechSeconds(referenceText);
   const recommendedSec = recommendedLimitSec || DURATION_OPTIONS[0];
@@ -150,6 +190,109 @@ export default function RecordPage({
     }
     if (!visual.enabled) visual.setCameraPreference(true);
     if (onFramingChange) onFramingChange(mode);
+  };
+
+  const applyScenarioParams = (params) => {
+    if (onScenarioApply) onScenarioApply({ ...params });
+  };
+
+  const clearDelTimer = () => {
+    if (delTimerRef.current) {
+      window.clearTimeout(delTimerRef.current);
+      delTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearDelTimer(), []);
+
+  // Tapping 「自定义」 (tile or the right-hand label) selects custom mode AND
+  // immediately opens the detail panel, so it never looks like a dead tap.
+  const openCustomPanel = () => {
+    setForceCustom(true);
+    setSceneOpen(true);
+    setSceneMsg('');
+    window.setTimeout(() => {
+      const el = sceneDetailsRef.current;
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, 60);
+  };
+
+  const handlePresetClick = (presetId) => {
+    clearDelTimer();
+    setConfirmDelId('');
+    setSceneMsg('');
+    // Tapping the active preset again cancels the selection.
+    if (!forceCustom && activeKey === presetId) {
+      setForceCustom(false);
+      setSceneOpen(false);
+      applyScenarioParams(DEFAULT_SCENARIO_PARAMS);
+      return;
+    }
+    setForceCustom(false);
+    setSceneOpen(false);
+    if (onScenarioPreset) onScenarioPreset(presetId);
+  };
+
+  const handleSavedScenarioClick = (scenario) => {
+    clearDelTimer();
+    setConfirmDelId('');
+    setSceneMsg('');
+    setForceCustom(false);
+    setSceneOpen(false);
+    applyScenarioParams(scenario.params);
+  };
+
+  const handleClearScene = () => {
+    clearDelTimer();
+    setConfirmDelId('');
+    setSceneMsg('');
+    setForceCustom(false);
+    setSceneOpen(false);
+    applyScenarioParams(DEFAULT_SCENARIO_PARAMS);
+  };
+
+  const handleSaveScene = () => {
+    const result = saveCustomScenario(sceneName, scenarioParams);
+    if (!result.ok) {
+      setSceneMsg(
+        result.error === 'EMPTY_NAME'
+          ? '先给这个场景起个名字，再点保存。'
+          : result.error === 'FULL'
+            ? `最多保存 ${MAX_CUSTOM_SCENARIOS} 个场景，请先删掉不用的。`
+            : '保存失败：本机存储不可用。',
+      );
+      return;
+    }
+    setSavedScenarios(result.list);
+    setSceneName('');
+    setSceneMsg(
+      result.updated
+        ? `已更新「${result.scenario.name}」，下次直接点它就能用。`
+        : `已保存「${result.scenario.name}」，下次点一下磁贴就能直接用。`,
+    );
+  };
+
+  const handleRemoveSaved = (scenario) => {
+    if (confirmDelId !== scenario.id) {
+      clearDelTimer();
+      setConfirmDelId(scenario.id);
+      delTimerRef.current = window.setTimeout(() => {
+        delTimerRef.current = null;
+        setConfirmDelId('');
+      }, 3500);
+      return;
+    }
+    clearDelTimer();
+    setConfirmDelId('');
+    const result = removeCustomScenario(scenario.id);
+    if (result.ok) {
+      setSavedScenarios(result.list);
+      setSceneMsg(`已删除场景「${scenario.name}」。`);
+    } else {
+      setSceneMsg('删除失败：本机存储不可用。');
+    }
   };
 
   const showSession =
@@ -239,7 +382,7 @@ export default function RecordPage({
               {visual && visual.enabled ? (
                 <p className="rec-cam-hint" role="status">
                   {visual.status === 'running'
-                    ? `镜头：${cameraFraming === 'head' ? '只拍头，不评手势' : '半身 / 全身，评手势'}，最多留 6 段约 1 秒的小视频`
+                    ? `镜头：${cameraFraming === 'head' ? '只拍头，不评手势' : '半身 / 全身，评手势'}，录像只存本机（最多保留 2 分钟）`
                     : visual.status === 'degraded'
                       ? `镜头未采集：${visual.message || '不影响录音'}`
                       : `镜头：${visual.statusLabel}`}
@@ -402,14 +545,19 @@ export default function RecordPage({
           <section className="rec-field" data-tour="scene">
             <div className="rec-field-head">
               <h2>当作什么场合</h2>
-              <span className="rec-field-value">
-                {activePreset === 'custom' ? '自定义' : SCENE_SHORT[activePreset] || ''}
-              </span>
+              <button
+                type="button"
+                className="rec-field-value rec-scene-jump"
+                onClick={openCustomPanel}
+                aria-label="自定义场景，打开场景细节"
+              >
+                {sceneLabel}
+              </button>
             </div>
             <div className="rec-scene-grid" role="radiogroup" aria-label="演讲场景">
               {SCENARIO_PRESETS.map((preset) => {
                 const Icon = SCENE_ICON[preset.id] || SlidersIcon;
-                const active = activePreset === preset.id;
+                const active = activeKey === preset.id;
                 return (
                   <button
                     key={preset.id}
@@ -417,10 +565,7 @@ export default function RecordPage({
                     role="radio"
                     aria-checked={active}
                     className={`rec-scene-opt${active ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setForceCustom(false);
-                      if (onScenarioPreset) onScenarioPreset(preset.id);
-                    }}
+                    onClick={() => handlePresetClick(preset.id)}
                   >
                     <span className="rec-scene-ic" aria-hidden="true">
                       <Icon />
@@ -429,12 +574,40 @@ export default function RecordPage({
                   </button>
                 );
               })}
+              {savedScenarios.map((scenario) => {
+                const active = activeKey === scenario.id;
+                const armed = confirmDelId === scenario.id;
+                return (
+                  <div className="rec-scene-slot" key={scenario.id}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`rec-scene-opt is-saved${active ? ' is-active' : ''}`}
+                      onClick={() => handleSavedScenarioClick(scenario)}
+                    >
+                      <span className="rec-scene-ic" aria-hidden="true">
+                        <SlidersIcon />
+                      </span>
+                      <strong>{scenario.name}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      className={`rec-scene-del${armed ? ' is-armed' : ''}`}
+                      aria-label={armed ? `确认删除场景 ${scenario.name}` : `删除场景 ${scenario.name}`}
+                      onClick={() => handleRemoveSaved(scenario)}
+                    >
+                      {armed ? '确认删?' : '×'}
+                    </button>
+                  </div>
+                );
+              })}
               <button
                 type="button"
                 role="radio"
-                aria-checked={activePreset === 'custom'}
-                className={`rec-scene-opt${activePreset === 'custom' ? ' is-active' : ''}`}
-                onClick={() => setForceCustom(true)}
+                aria-checked={activeKey === 'custom'}
+                className={`rec-scene-opt${activeKey === 'custom' ? ' is-active' : ''}`}
+                onClick={openCustomPanel}
               >
                 <span className="rec-scene-ic" aria-hidden="true">
                   <SlidersIcon />
@@ -442,9 +615,21 @@ export default function RecordPage({
                 <strong>自定义</strong>
               </button>
             </div>
-            <p className="rec-scene-summary">{scenarioSummary(scenarioParams)}</p>
+            <div className="rec-scene-foot">
+              <p className="rec-scene-summary">{scenarioSummary(scenarioParams)}</p>
+              {activeKey !== 'none' || !isDefaultParams ? (
+                <button type="button" className="rec-scene-clear" onClick={handleClearScene}>
+                  取消选择
+                </button>
+              ) : null}
+            </div>
 
-            <details className="rec-scene-advanced">
+            <details
+              className="rec-scene-advanced"
+              ref={sceneDetailsRef}
+              open={sceneOpen}
+              onToggle={(event) => setSceneOpen(event.currentTarget.open)}
+            >
               <summary>调整场景细节</summary>
               <div className="rec-scenario">
                 <label>
@@ -512,6 +697,37 @@ export default function RecordPage({
                   />
                   现场可能有提问
                 </label>
+              </div>
+              <div className="rec-scene-save">
+                <label htmlFor="rec-scene-name">保存为我的场景（起个名字，下次直接点）</label>
+                <div className="rec-scene-save-row">
+                  <input
+                    id="rec-scene-name"
+                    type="text"
+                    maxLength={CUSTOM_NAME_MAX}
+                    placeholder="例如：答辩开场 / 课堂展示"
+                    value={sceneName}
+                    onChange={(event) => {
+                      setSceneName(event.target.value);
+                      setSceneMsg('');
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleSaveScene}
+                    disabled={!sceneName.trim()}
+                  >
+                    保存场景
+                  </button>
+                </div>
+                {sceneMsg ? (
+                  <p className="rec-scene-msg" role="status">{sceneMsg}</p>
+                ) : (
+                  <p className="rec-scene-save-hint">
+                    保存后会出现在上面的场景磁贴里，下次打开软件点一下就能直接用。
+                  </p>
+                )}
               </div>
             </details>
           </section>
@@ -625,18 +841,38 @@ export default function RecordPage({
             ) : null}
             <div className="sheet-block">
               <p className="sheet-block-title">怎么看稿</p>
-              <div className="sheet-choice-row">
-                <button type="button" className="sheet-choice" onClick={onConsentFullscreen}>
+              <div className="sheet-choice-row" role="radiogroup" aria-label="看稿方式">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={viewMode === 'fullscreen'}
+                  className={`sheet-choice${viewMode === 'fullscreen' ? ' is-active' : ''}`}
+                  onClick={() => setViewMode('fullscreen')}
+                >
                   <strong>全屏提词</strong>
                   <span>字大，好读</span>
                 </button>
-                <button type="button" className="sheet-choice" onClick={onConsentDirect}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={viewMode === 'direct'}
+                  className={`sheet-choice${viewMode === 'direct' ? ' is-active' : ''}`}
+                  onClick={() => setViewMode('direct')}
+                >
                   <strong>普通页面</strong>
                   <span>边看边录</span>
                 </button>
               </div>
             </div>
-            <p className="sheet-note">选好后进入准备状态，再点「开始录音」才真正开始。</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-hero btn-block sheet-start-btn"
+              onClick={() => onConsentStart && onConsentStart(viewMode)}
+              disabled={isBusy}
+            >
+              <MicIcon />
+              开始录音
+            </button>
             <button type="button" className="btn btn-ghost btn-block" onClick={onConsentCancel}>
               取消
             </button>

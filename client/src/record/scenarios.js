@@ -56,6 +56,36 @@ export const SCENARIO_PRESETS = Object.freeze([
   }),
 ]);
 
+const NOISE_LEVELS = new Set(['quiet', 'moderate', 'noisy']);
+
+/** Keep only the frozen five ScenarioParams fields with safe value ranges. */
+export function normalizeScenarioParams(params) {
+  const src = params && typeof params === 'object' ? params : {};
+  const limit = Math.max(0, Number(src.time_pressure) || 0);
+  const audience = Math.max(0, Math.floor(Number(src.audience_size) || 0));
+  return {
+    time_pressure: Math.round(limit * 10) / 10,
+    audience_size: audience,
+    noise_level: NOISE_LEVELS.has(src.noise_level) ? src.noise_level : 'quiet',
+    interruption: Boolean(src.interruption),
+    qa_pressure: Boolean(src.qa_pressure),
+  };
+}
+
+/** True when two parameter sets describe the same five field values. */
+export function paramsEqual(a, b) {
+  if (!a || !b) return false;
+  const left = normalizeScenarioParams(a);
+  const right = normalizeScenarioParams(b);
+  return (
+    left.time_pressure === right.time_pressure &&
+    left.audience_size === right.audience_size &&
+    left.noise_level === right.noise_level &&
+    left.interruption === right.interruption &&
+    left.qa_pressure === right.qa_pressure
+  );
+}
+
 const NOISE_PLAIN = Object.freeze({
   quiet: '安静',
   moderate: '有点嘈杂',

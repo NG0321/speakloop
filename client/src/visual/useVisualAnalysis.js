@@ -36,9 +36,9 @@ const STATUS_LABEL = Object.freeze({
 });
 
 const RUNNING_MESSAGE =
-  '本地采样中：画面只在本机处理、不上传，只把几个百分比数字和取景范围发给后端生成建议；小视频会显示在报告里。';
+  '本地采样中：画面只在本机处理、不上传，只把几个百分比数字和取景范围发给后端生成建议；录像（最多 2 分钟）和抓拍会显示在报告里，可随时删除。';
 const ARMED_MESSAGE =
-  '摄像头已开启：开始录音时会自动采集，并在报告里生成镜头表现与抓拍小视频。可在「我的 → 软件设置」里关闭。';
+  '摄像头已开启：开始录音时会自动采集，并在报告里生成镜头表现、录像（最多 2 分钟）与抓拍。可在「我的 → 软件设置」里关闭。';
 
 export function useVisualAnalysis() {
   const [enabled, setEnabledState] = useState(() => readSettings().cameraEnabled !== false);
@@ -48,10 +48,13 @@ export function useVisualAnalysis() {
   );
   const [metrics, setMetrics] = useState(null);
   const [snapshots, setSnapshots] = useState([]);
+  const [videos, setVideos] = useState([]);
   const [devInjected, setDevInjected] = useState(false);
   const analyzerRef = useRef(null);
   const uploadMetricsRef = useRef(null);
   const snapshotsRef = useRef([]);
+  const videosRef = useRef([]);
+  const pendingVideosRef = useRef(Promise.resolve([]));
   const enabledRef = useRef(readSettings().cameraEnabled !== false);
   const devInjectedRef = useRef(false);
 
@@ -75,6 +78,24 @@ export function useVisualAnalysis() {
       snapshotsRef.current = snaps;
       setSnapshots(snaps);
     }
+    // Camera video clips finish slightly after metrics (MediaRecorder flush).
+    const pendingVideos =
+      typeof analyzer.getVideoDone === 'function'
+        ? analyzer.getVideoDone()
+        : Promise.resolve([]);
+    pendingVideosRef.current = pendingVideos;
+    videosRef.current = [];
+    setVideos([]);
+    pendingVideos
+      .then((clips) => {
+        const list = Array.isArray(clips) ? clips : [];
+        videosRef.current = list;
+        setVideos(list);
+      })
+      .catch(() => {
+        videosRef.current = [];
+        setVideos([]);
+      });
     if (result) {
       uploadMetricsRef.current = result;
       setMetrics(result);
@@ -83,7 +104,7 @@ export function useVisualAnalysis() {
     }
     if (enabledRef.current) {
       setStatus('armed');
-      setMessage('本轮采集已结束，抓拍小视频与镜头指标会显示在诊断报告里。');
+      setMessage('本轮采集已结束，镜头录像、抓拍与镜头指标会显示在诊断报告里，可在报告里删除。');
     } else {
       setStatus('off');
     }
@@ -91,6 +112,9 @@ export function useVisualAnalysis() {
   }, []);
 
   const start = useCallback(async (options = {}) => {
+    videosRef.current = [];
+    setVideos([]);
+    pendingVideosRef.current = Promise.resolve([]);
     if (analyzerRef.current) {
       analyzerRef.current.resetSession(options);
       if (!devInjectedRef.current) {
@@ -159,8 +183,11 @@ export function useVisualAnalysis() {
       stop();
       uploadMetricsRef.current = null;
       snapshotsRef.current = [];
+      videosRef.current = [];
+      pendingVideosRef.current = Promise.resolve([]);
       setMetrics(null);
       setSnapshots([]);
+      setVideos([]);
       setDevInjected(false);
       devInjectedRef.current = false;
       setStatus('off');
@@ -184,8 +211,11 @@ export function useVisualAnalysis() {
         stop();
         uploadMetricsRef.current = null;
         snapshotsRef.current = [];
+        videosRef.current = [];
+        pendingVideosRef.current = Promise.resolve([]);
         setMetrics(null);
         setSnapshots([]);
+        setVideos([]);
         setDevInjected(false);
         devInjectedRef.current = false;
         setStatus('off');
@@ -213,6 +243,14 @@ export function useVisualAnalysis() {
 
   const getUploadMetrics = useCallback(() => uploadMetricsRef.current, []);
   const getUploadSnapshots = useCallback(() => snapshotsRef.current, []);
+  const getUploadVideos = useCallback(async () => {
+    try {
+      const clips = await pendingVideosRef.current;
+      return Array.isArray(clips) ? clips : [];
+    } catch (_) {
+      return [];
+    }
+  }, []);
 
   useEffect(
     () => () => {
@@ -235,6 +273,7 @@ export function useVisualAnalysis() {
     message,
     metrics,
     snapshots,
+    videos,
     devInjected,
     start,
     retry,
@@ -244,5 +283,6 @@ export function useVisualAnalysis() {
     injectDevMetrics,
     getUploadMetrics,
     getUploadSnapshots,
+    getUploadVideos,
   };
 }

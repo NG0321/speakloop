@@ -391,7 +391,7 @@ export default function PracticePage({
       if (vs && vs.enabled && vs.start) {
         const framing = readSettings().cameraFraming === 'head' ? 'head' : 'half';
         try {
-          await vs.start({ durationHintSec: limitSec, framing });
+          await vs.start({ durationHintSec: limitSec, framing, captureVideo: false });
         } catch (_) {
           /* camera failure degrades inside the hook and never blocks audio */
         }

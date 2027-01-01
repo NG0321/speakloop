@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, ChevronIcon } from '../components/icons.jsx';
+import ConfirmInline from '../components/ConfirmInline.jsx';
 import MiniClip from '../visual/MiniClip.jsx';
 import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../labels.js';
 import { formatReportTimeFull, reportTone } from './reportCategories.js';
 import { SCENARIO_PRESETS, matchPreset, scenarioSummary } from '../record/scenarios.js';
+import { findCustomScenarioByParams } from '../record/scenarioStore.js';
 
 /**
  * Report page.
@@ -132,15 +134,64 @@ function FoldSection({ title, summary = '', defaultOpen = false, className = '',
   );
 }
 
+function formatBytes(value) {
+  const bytes = Number(value) || 0;
+  if (bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** One locally recorded camera clip (Blob -> temporary object URL). */
+function RecordedVideo({ video, index }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!video || !video.blob) {
+      setUrl('');
+      return undefined;
+    }
+    let objectUrl = '';
+    try {
+      objectUrl = URL.createObjectURL(video.blob);
+      setUrl(objectUrl);
+    } catch (_) {
+      setUrl('');
+    }
+    return () => {
+      if (objectUrl) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch (_) {
+          /* already revoked */
+        }
+      }
+    };
+  }, [video]);
+  if (!url) return null;
+  const duration = Number(video.durationSec) || 0;
+  const sizeText = formatBytes(video.size);
+  return (
+    <div className="rp-video-item">
+      <video className="rp-video" src={url} controls playsInline preload="metadata" />
+      <p className="rp-video-meta">
+        第 {index + 1} 段录像{duration > 0 ? ` · 约 ${duration.toFixed(1)} 秒` : ''}
+        {sizeText ? ` · ${sizeText}` : ''} · 只保存在本机
+      </p>
+    </div>
+  );
+}
+
 /**
- * Camera-assisted block body: local mini clips captured while reading, the
- * local aggregate numbers that were sent to the backend, and the backend's
- * visual-skill OIS cards. Media never leaves the device.
+ * Camera-assisted block body: local camera video clips, local mini clips
+ * captured while reading, the local aggregate numbers that were sent to the
+ * backend, and the backend's visual-skill OIS cards. Media never leaves the
+ * device.
  */
-function VisualBody({ metrics, frames, error, items, onReplay }) {
+function VisualBody({ metrics, frames, videos = [], error, items, onReplay, onDeleteVideo = null }) {
   const hasMetrics = Boolean(metrics && typeof metrics === 'object');
   const frameList = Array.isArray(frames) ? frames : [];
   const hasFrames = frameList.length > 0;
+  const videoList = Array.isArray(videos) ? videos.filter((item) => item && item.blob) : [];
+  const hasVideos = videoList.length > 0;
   const hasItems = items.length > 0;
   const framing = hasMetrics && FRAMING_NOTE_PLAIN[metrics.framing] ? metrics.framing : '';
   const framingDetected =
@@ -169,6 +220,26 @@ function VisualBody({ metrics, frames, error, items, onReplay }) {
             <p className="rp-framing-sub">
               本次按你选的「只拍头部」评价（自动识别画面约为「{FRAMING_LABEL[framingDetected]}」）。
             </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {hasVideos ? (
+        <div className="rp-video-block">
+          <p className="rp-visual-sub">朗读录像（最多保留 2 分钟，只存在本机）</p>
+          {videoList.map((video, index) => (
+            <RecordedVideo key={video.id || `video-${index}`} video={video} index={index} />
+          ))}
+          <p className="rp-video-note">
+            录像只保存在这台手机上，不会上传。如果觉得太占内存，可以删除它；删除录像不会影响上面的镜头指标和后面的文字建议。
+          </p>
+          {onDeleteVideo ? (
+            <ConfirmInline
+              label="删除这段录像"
+              confirmText="确认删除录像？删除后无法恢复，可以释放本机空间。"
+              confirmLabel="确认删除"
+              onConfirm={onDeleteVideo}
+            />
           ) : null}
         </div>
       ) : null}
@@ -627,7 +698,14 @@ function ScenarioRulesSection({ data, plan, planError, visualMetrics, visualErro
   const params = parseScenarioParams(sessionMeta ? sessionMeta.scenario : null);
   const presetId = params ? matchPreset(params) : 'custom';
   const preset = SCENARIO_PRESETS.find((item) => item.id === presetId) || null;
-  const scenarioTitle = params ? (preset ? preset.title : '自定义场合') : '未记录场合参数';
+  const savedScenario = params && !preset ? findCustomScenarioByParams(params) : null;
+  const scenarioTitle = params
+    ? preset
+      ? preset.title
+      : savedScenario
+        ? savedScenario.name
+        : '自定义场合'
+    : '未记录场合参数';
 
   const audience = params ? Number(params.audience_size) : NaN;
   const profile = params && Number.isFinite(audience) ? visualProfileFor(audience) : null;
@@ -837,6 +915,7 @@ export default function ReportPage({
   planError = '',
   visualMetrics = null,
   visualFrames = null,
+  visualVideos = null,
   visualError = '',
   savedToAccount = false,
   loggedIn = false,
@@ -844,6 +923,8 @@ export default function ReportPage({
   onOpenLogin,
   onOpenStorage,
   onGoTraining,
+  onDeleteVideo = null,
+  onDeleteReport = null,
 }) {
   const [replayMessage, setReplayMessage] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -899,9 +980,17 @@ export default function ReportPage({
   const otherItems = items.filter((item) => !isVisualItem(item));
   const skillStates = data && Array.isArray(data.skill_states) ? data.skill_states : [];
   const frameList = Array.isArray(visualFrames) ? visualFrames : [];
+  const videoList = Array.isArray(visualVideos)
+    ? visualVideos.filter((item) => item && item.blob)
+    : [];
   const hasVisualData =
-    Boolean(visualMetrics) || frameList.length > 0 || visualItems.length > 0 || Boolean(visualError);
+    Boolean(visualMetrics) ||
+    frameList.length > 0 ||
+    videoList.length > 0 ||
+    visualItems.length > 0 ||
+    Boolean(visualError);
   const visualSummary = [
+    videoList.length > 0 ? `录像 ${videoList.length} 段` : '',
     frameList.length > 0 ? `抓拍 ${frameList.length} 段` : '',
     visualItems.length > 0 ? `${visualItems.length} 条建议` : '',
     visualError && !frameList.length && !visualItems.length ? '未采集到画面' : '',
@@ -998,9 +1087,11 @@ export default function ReportPage({
           <VisualBody
             metrics={visualMetrics}
             frames={frameList}
+            videos={videoList}
             error={visualError || ''}
             items={visualItems}
             onReplay={handleReplay}
+            onDeleteVideo={onDeleteVideo}
           />
         </FoldSection>
       ) : !isDemo ? (
@@ -1092,6 +1183,21 @@ export default function ReportPage({
 
       {replayMessage ? (
         <p className="rp-replay-note" role="status">{replayMessage}</p>
+      ) : null}
+
+      {!isDemo && onDeleteReport ? (
+        <section className="rp-delete-zone">
+          <h2 className="rp-section-title">删除这份报告</h2>
+          <p className="rp-delete-note">
+            这份报告、本机录音和录像都只保存在这台手机上（历史记录不会自动清理）。如果觉得占内存或者不再需要，可以删除；删除后无法恢复。
+          </p>
+          <ConfirmInline
+            label="删除这份报告"
+            confirmText="确认删除？报告、录音和录像会一起从本机移除。"
+            confirmLabel="确认删除"
+            onConfirm={onDeleteReport}
+          />
+        </section>
       ) : null}
 
       {import.meta.env.DEV ? (

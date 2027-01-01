@@ -17,6 +17,11 @@ import {
   finalizeVisualMetrics,
   median,
 } from './visualMetrics.js';
+import {
+  CameraVideoCapturer,
+  MAX_KEEP_VIDEO_SEC,
+  planVideoRetention,
+} from './videoCapture.js';
 
 const SAMPLE_INTERVAL_MS = 200;
 const FRAME_WIDTH = 64;
@@ -127,6 +132,56 @@ export class LocalVisualAnalyzer {
     this.snapshotIntervalMs = DEFAULT_SNAPSHOT_INTERVAL_MS;
     this.snapshotCanvas = null;
     this.snapshotContext = null;
+    // Local camera video capture (MediaRecorder) kept with the report.
+    this.videoCapturer = null;
+    this.videoDone = Promise.resolve([]);
+  }
+
+  /** Prepare local camera video capture for a new take, if supported. */
+  setupVideo(options = {}) {
+    if (this.videoCapturer) {
+      this.videoCapturer.cancel();
+      this.videoCapturer = null;
+    }
+    this.videoDone = Promise.resolve([]);
+    if (options && options.captureVideo === false) return;
+    try {
+      const capturer = new CameraVideoCapturer(this.stream);
+      if (!capturer.supported) return;
+      const hintRaw = Number(options && options.durationHintSec);
+      const hint =
+        Number.isFinite(hintRaw) && hintRaw > 0
+          ? Math.min(hintRaw, MAX_KEEP_VIDEO_SEC)
+          : MAX_KEEP_VIDEO_SEC;
+      const plan = planVideoRetention(hint);
+      if (capturer.start(plan)) this.videoCapturer = capturer;
+    } catch (_) {
+      this.videoCapturer = null;
+    }
+  }
+
+  /** Promise of the locally kept camera clips for the take that just ended. */
+  getVideoDone() {
+    return this.videoDone || Promise.resolve([]);
+  }
+
+  /** Release camera stream and hidden video element once recording is over. */
+  releaseStream() {
+    if (this.stream) {
+      this.stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (_) {
+          /* already stopped */
+        }
+      });
+      this.stream = null;
+    }
+    if (this.video) {
+      this.video.srcObject = null;
+      if (this.video.parentNode) this.video.parentNode.removeChild(this.video);
+      this.video = null;
+    }
   }
 
   configureSnapshots(options = {}) {
@@ -217,9 +272,10 @@ export class LocalVisualAnalyzer {
 
     this.accumulator = createVisualAccumulator();
     this.startedAt = Date.now();
+    this.setupVideo(options);
     this.timer = window.setInterval(() => this.sample(), SAMPLE_INTERVAL_MS);
     this.sample();
-    return { modelFailed: this.modelFailed };
+    return { modelFailed: this.modelFailed, videoSupported: Boolean(this.videoCapturer) };
   }
 
   /** Fresh counters and snapshot list on an already running analyzer. */
@@ -233,6 +289,7 @@ export class LocalVisualAnalyzer {
     this.lastSnapshotAcc = null;
     this.clip = null;
     this.lastSampleValues = null;
+    this.setupVideo(options);
   }
 
   /** Read-only copy of the local mini clips captured so far. */
@@ -357,6 +414,13 @@ export class LocalVisualAnalyzer {
   }
 
   sample() {
+    if (this.videoCapturer) {
+      try {
+        this.videoCapturer.tick((Date.now() - this.startedAt) / 1000);
+      } catch (_) {
+        /* video capture failures never stop metric sampling */
+      }
+    }
     if (!this.context || !this.video || this.video.readyState < 2) return;
     try {
       this.context.drawImage(this.video, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
@@ -381,7 +445,7 @@ export class LocalVisualAnalyzer {
     }
   }
 
-  /** Stop tracks, release buffers and return the aggregated numbers. */
+  /** Stop sampling, release buffers and return the aggregated numbers. */
   stop() {
     if (this.timer) {
       window.clearInterval(this.timer);
@@ -392,15 +456,6 @@ export class LocalVisualAnalyzer {
       this.finalizeClip(Date.now());
     }
     this.clip = null;
-    if (this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop());
-      this.stream = null;
-    }
-    if (this.video) {
-      this.video.srcObject = null;
-      if (this.video.parentNode) this.video.parentNode.removeChild(this.video);
-      this.video = null;
-    }
     this.canvas = null;
     this.context = null;
     this.lastGray = null;
@@ -418,6 +473,22 @@ export class LocalVisualAnalyzer {
       // falls back to 'half' when detection was unavailable.
       metrics.framing =
         this.framingRequest === 'head' ? 'head' : metrics.framing_detected || 'half';
+    }
+    // Finalize the camera video while the stream is still alive, then release
+    // the camera once the recorder has flushed its last chunk.
+    const capturer = this.videoCapturer;
+    this.videoCapturer = null;
+    if (capturer) {
+      this.videoDone = capturer
+        .finish(durationSec)
+        .catch(() => [])
+        .then((clips) => {
+          this.releaseStream();
+          return clips;
+        });
+    } else {
+      this.videoDone = Promise.resolve([]);
+      this.releaseStream();
     }
     return metrics;
   }
