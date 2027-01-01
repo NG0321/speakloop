@@ -35,14 +35,14 @@ const ERROR_HINTS = Object.freeze({
   AUDIO_TOO_LONG: '录音超过 120 秒，请录短一点；本地录音已保留。',
   UNSUPPORTED_AUDIO_TYPE: '后端不接受该音频格式，可重录后重试；本地录音已保留。',
   SCHEMA_VALIDATION_ERROR: '请求未通过校验，请点「重试」。',
-  PIPELINE_FAILURE: '服务暂时不可用，请稍后点「重试」；本地录音已保留。',
+  PIPELINE_FAILURE: '本机评分服务暂时不可用，请稍后点「重试」；本地录音已保留。',
   DRILL_NOT_FOUND: '资源不存在，请点「重试」。',
 });
 
 export function describeError(error) {
   const code = error && error.code ? error.code : 'NETWORK_FAILURE';
   if (code === 'NETWORK_FAILURE' || code === 'MIC_UNSUPPORTED') {
-    return '网络不可用或连接中断，请点「重试」；本地录音已保留。';
+    return '本机评分引擎暂未就绪或连接中断，请点「重试」或「重启引擎」；本地录音已保留。';
   }
   return ERROR_HINTS[code] || '上传失败，请点「重试」；本地录音已保留。';
 }

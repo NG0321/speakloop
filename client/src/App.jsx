@@ -5,6 +5,7 @@ import {
   logDiagnosisResult,
   postDiagnose,
 } from './api/diagnose.js';
+import { restartLocalBackend } from './api/config.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
 import { recommendLimitSec } from './record/duration.js';
 import { SCENARIO_PRESETS } from './record/scenarios.js';
@@ -610,6 +611,45 @@ export default function App() {
     if (pendingBlob) upload(pendingBlob);
   }, [pendingBlob, upload]);
 
+  // Discard the current take completely: cancel any in-flight upload, throw
+  // away the recorded audio and local stills, and return to the form.
+  const handleDeleteRecording = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    const recorder = recorderRef.current;
+    if (recorder) {
+      recorder.cancel();
+      recorderRef.current = null;
+    }
+    stopVisual();
+    pendingVisualRef.current = null;
+    clearTimer();
+    if (audioUrlRef.current) {
+      try {
+        URL.revokeObjectURL(audioUrlRef.current);
+      } catch (_) {
+        /* already revoked */
+      }
+      audioUrlRef.current = null;
+    }
+    setPendingBlob(null);
+    setElapsedSec(0);
+    setPaused(false);
+    setPhase('idle');
+    setMessage('已删除本次录音，可以重新录制。');
+    const current = routeRef.current;
+    if (current && (current.name === 'teleprompter' || current.consent)) {
+      navigate({ name: 'record' }, { replace: true });
+    }
+  }, [clearTimer, stopVisual, navigate]);
+
+  const handleRestartEngine = useCallback(() => {
+    restartLocalBackend();
+    setMessage('已重启本机评分引擎，稍等片刻后点「重试上传」。');
+  }, []);
+
   const handlePauseToggle = useCallback(() => {
     const recorder = recorderRef.current;
     if (!recorder) return;
@@ -846,9 +886,11 @@ export default function App() {
             onStartNow={handleStartNow}
             onCancelReady={handleCancelReady}
             onStop={handleStop}
+            onDeleteRecording={handleDeleteRecording}
             onPauseToggle={handlePauseToggle}
             onEnterTeleprompter={() => navigate({ name: 'teleprompter' })}
             onRetry={handleRetry}
+            onRestartEngine={handleRestartEngine}
             onRestart={handleRequestStart}
             onViewLatest={() => reports[0] && openReportById(reports[0].id)}
           />
@@ -866,7 +908,9 @@ export default function App() {
             onStartNow={handleStartNow}
             onPauseToggle={handlePauseToggle}
             onSubmit={handleStop}
+            onDeleteRecording={handleDeleteRecording}
             onRetry={handleRetry}
+            onRestartEngine={handleRestartEngine}
           />
         ) : null}
 

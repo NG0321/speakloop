@@ -14,7 +14,11 @@ def start(root_dir, port=8765):
         return True
 
     # Allow the Capacitor WebView origin to reach the loopback service.
-    os.environ.setdefault("SPEAKLOOP_CORS_ORIGINS", "*")
+    # Chaquopy's os.environ may be restricted, so never let this block startup.
+    try:
+        os.environ["SPEAKLOOP_CORS_ORIGINS"] = "*"
+    except Exception:
+        pass
 
     backend_dir = os.path.join(root_dir, "backend")
     if backend_dir not in sys.path:
@@ -30,6 +34,8 @@ def start(root_dir, port=8765):
         log_level="warning",
         access_log=False,
         lifespan="off",
+        http="h11",
+        loop="asyncio",
     )
     _SERVER = uvicorn.Server(config)
     # serve() avoids signal handler installation, which is unavailable off the

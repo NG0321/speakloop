@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckIcon, PauseIcon, PlayIcon } from '../components/icons.jsx';
+import { CheckIcon, PauseIcon, PlayIcon, TrashIcon } from '../components/icons.jsx';
 
 /**
  * 全屏提词器：大字号英文参考稿 + 底部居中「暂停 / 提交」。
@@ -30,7 +30,9 @@ export default function TeleprompterPage({
   onStartNow,
   onPauseToggle,
   onSubmit,
+  onDeleteRecording,
   onRetry,
+  onRestartEngine,
 }) {
   const [fontSize, setFontSize] = useState(30);
 
@@ -108,7 +110,7 @@ export default function TeleprompterPage({
           </button>
         </footer>
       ) : (
-        <footer className="prompt-dock">
+        <footer className="prompt-dock prompt-dock-three">
           <button
             type="button"
             className="prompt-btn prompt-btn-pause"
@@ -117,6 +119,15 @@ export default function TeleprompterPage({
           >
             {paused ? <PlayIcon /> : <PauseIcon />}
             <span>{paused ? '继续' : '暂停'}</span>
+          </button>
+          <button
+            type="button"
+            className="prompt-btn prompt-btn-delete"
+            onClick={onDeleteRecording}
+            disabled={!recording}
+          >
+            <TrashIcon />
+            <span>删除</span>
           </button>
           <button
             type="button"
@@ -149,6 +160,15 @@ export default function TeleprompterPage({
           <div className="prompt-overlay-actions">
             <button type="button" className="prompt-btn prompt-btn-submit" onClick={onRetry}>
               <span>重试上传</span>
+            </button>
+            {onRestartEngine ? (
+              <button type="button" className="prompt-btn prompt-btn-pause" onClick={onRestartEngine}>
+                <span>重启引擎</span>
+              </button>
+            ) : null}
+            <button type="button" className="prompt-btn prompt-btn-delete" onClick={onDeleteRecording}>
+              <TrashIcon />
+              <span>删除本次录音</span>
             </button>
             <button type="button" className="prompt-btn prompt-btn-pause" onClick={onBack}>
               <span>返回首页</span>

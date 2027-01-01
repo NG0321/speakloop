@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import VisualPanel from '../visual/VisualPanel.jsx';
-import { MicIcon } from '../components/icons.jsx';
+import { MicIcon, TrashIcon } from '../components/icons.jsx';
 import { DURATION_OPTIONS, countWords, estimateSpeechSeconds } from './duration.js';
 import { SCENARIO_PRESETS, matchPreset, scenarioSummary } from './scenarios.js';
 
@@ -61,6 +61,8 @@ export default function RecordPage({
   onStartNow,
   onCancelReady,
   onStop,
+  onDeleteRecording,
+  onRestartEngine,
   onPauseToggle,
   onEnterTeleprompter,
   onRetry,
@@ -169,9 +171,13 @@ export default function RecordPage({
               <div className="rec-script-preview" aria-label="当前参考稿">
                 {referenceText}
               </div>
-              <div className="rec-actions">
+              <div className="rec-actions rec-actions-three">
                 <button type="button" className="btn btn-secondary" onClick={onPauseToggle}>
                   {paused ? '继续' : '暂停'}
+                </button>
+                <button type="button" className="btn btn-danger" onClick={onDeleteRecording}>
+                  <TrashIcon />
+                  删除本次
                 </button>
                 <button type="button" className="btn btn-primary" onClick={onStop}>
                   停止并提交
@@ -228,6 +234,17 @@ export default function RecordPage({
                 </button>
                 <button type="button" className="btn btn-primary" onClick={onRetry}>
                   重试上传
+                </button>
+              </div>
+              <div className="rec-actions">
+                {onRestartEngine ? (
+                  <button type="button" className="btn btn-secondary" onClick={onRestartEngine}>
+                    重启引擎
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn-danger" onClick={onDeleteRecording}>
+                  <TrashIcon />
+                  删除本次录音
                 </button>
               </div>
             </div>

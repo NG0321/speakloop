@@ -672,6 +672,30 @@
   font-size: 17px;
 }
 
+.prompt-btn-delete {
+  background: #ffffff;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.prompt-dock-three {
+  width: calc(100vw - 24px);
+  max-width: 440px;
+  gap: 8px;
+}
+
+.prompt-dock-three .prompt-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+.rec-actions-three .btn {
+  font-size: 14px;
+}
+
 .prompt-ready-banner {
   position: fixed;
   left: 50%;

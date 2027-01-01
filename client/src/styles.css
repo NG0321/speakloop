@@ -196,6 +196,25 @@ button:disabled {
   border-color: transparent;
 }
 
+.btn-danger {
+  background: #fff5f5;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.rec-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
 .btn-sm {
   min-height: 38px;
   padding: 0 14px;

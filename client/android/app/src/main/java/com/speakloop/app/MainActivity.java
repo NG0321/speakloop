@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     private static final int BACKEND_PORT = 8765;
     private static final int STARTUP_PERMISSIONS_REQUEST_CODE = 1001;
     private static final int ALBUM_PERMISSION_REQUEST_CODE = 1002;
+    private volatile String backendState = "starting";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +38,10 @@ public class MainActivity extends BridgeActivity {
 
     // Copy the bundled Python backend into private app storage and start a
     // loopback FastAPI service. All diagnosis runs on-device with no network.
+    // Startup errors are kept in backendState so the WebView can show the real
+    // cause instead of a generic "Failed to fetch".
     private void startOfflineBackend() {
+        backendState = "starting";
         try {
             if (!Python.isStarted()) {
                 Python.start(new AndroidPlatform(getApplicationContext()));
@@ -49,15 +53,29 @@ public class MainActivity extends BridgeActivity {
                     copyAssetTree(BACKEND_ASSETS, root);
                     python.getModule("server").callAttr(
                             "start", root.getAbsolutePath(), BACKEND_PORT);
-                } catch (Exception e) {
+                } catch (Throwable e) {
+                    backendState = "error: " + describeThrowable(e);
                     Log.e(TAG, "Offline backend failed to start", e);
                 }
             }, "speakloop-backend");
             worker.setDaemon(true);
             worker.start();
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            backendState = "error: " + describeThrowable(e);
             Log.e(TAG, "Python runtime failed to initialize", e);
         }
+    }
+
+    private static String describeThrowable(Throwable error) {
+        StringBuilder description = new StringBuilder();
+        Throwable current = error;
+        while (current != null && description.length() < 400) {
+            if (description.length() > 0) description.append(" | ");
+            description.append(current.getClass().getSimpleName())
+                    .append(": ").append(current.getMessage());
+            current = current.getCause();
+        }
+        return description.toString();
     }
 
     private void copyAssetTree(String assetPath, File targetDir) throws Exception {
@@ -93,6 +111,21 @@ public class MainActivity extends BridgeActivity {
     private void registerAlbumBridge() {
         if (bridge != null && bridge.getWebView() != null) {
             bridge.getWebView().addJavascriptInterface(new AlbumPermissionBridge(), "SpeakLoopAlbum");
+            bridge.getWebView().addJavascriptInterface(new BackendStatusBridge(), "SpeakLoopBackend");
+        }
+    }
+
+    // Lets the WebView surface real Python startup errors and ask for a restart
+    // without leaving the app or reading Android logs.
+    private class BackendStatusBridge {
+        @JavascriptInterface
+        public String status() {
+            return backendState;
+        }
+
+        @JavascriptInterface
+        public void restart() {
+            runOnUiThread(MainActivity.this::startOfflineBackend);
         }
     }
 
