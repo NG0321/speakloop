@@ -12,6 +12,7 @@ import { SCENARIO_PRESETS } from './record/scenarios.js';
 import ReportPage from './report/ReportPage.jsx';
 import { MOCK_DIAGNOSIS_RESULT } from './report/mockDiagnosisResult.js';
 import TrainingPage from './training/TrainingPage.jsx';
+import PracticePage from './training/PracticePage.jsx';
 import {
   MOCK_SKILLS_AFTER,
   MOCK_SUBMIT_DEGRADED,
@@ -170,6 +171,8 @@ export default function App() {
   const [accountLoading, setAccountLoading] = useState(false);
   // Skill filter used when the video platform is opened from a drill card.
   const [librarySkill, setLibrarySkill] = useState(null);
+  // Drill currently open in the dedicated reading-and-recording practice page.
+  const [practiceDrill, setPracticeDrill] = useState(null);
 
   // ---- Contract section 9: anonymous session id; no login required.
   const sessionId = GUEST_SESSION_ID;
@@ -798,6 +801,48 @@ export default function App() {
     [trainingIsDemo, trainingData, sessionId],
   );
 
+  const openPractice = useCallback(
+    (drill) => {
+      if (!drill) return;
+      setPracticeDrill(drill);
+      navigate({ name: 'practice' });
+    },
+    [navigate],
+  );
+
+  // Apply the backend's drill submit response to the in-memory skill matrix.
+  const handlePracticeResult = useCallback(
+    async (submission) => {
+      const before =
+        trainingData && trainingData.skills && Array.isArray(trainingData.skills.items)
+          ? trainingData.skills.items
+          : [];
+      const updated = submission && submission.skill_state;
+      if (updated) {
+        setPreviousSkills(before);
+        setTrainingData((bundle) => {
+          if (!bundle) return bundle;
+          const current =
+            bundle.skills && Array.isArray(bundle.skills.items) ? bundle.skills.items : [];
+          return {
+            ...bundle,
+            skills: { ...bundle.skills, items: upsertSkillItem(current, updated) },
+          };
+        });
+      }
+      if (!trainingIsDemo) {
+        try {
+          const fresh = await fetchSkills(sessionId);
+          setPreviousSkills(before);
+          setTrainingData((bundle) => (bundle ? { ...bundle, skills: fresh } : bundle));
+        } catch (_) {
+          // Non-fatal: the returned skill_state upsert already refreshed the cell.
+        }
+      }
+    },
+    [trainingData, trainingIsDemo, sessionId],
+  );
+
   // ---- Report history / demo report entries --------------------------------
   const openReportById = useCallback(
     (reportId) => {
@@ -928,6 +973,7 @@ export default function App() {
                 onSubmit={handleSubmitDrill}
                 onRefresh={refreshTrainingSkills}
                 onOpenLibrary={openLibrary}
+                onStartPractice={openPractice}
                 previousSkills={previousSkills}
               />
             </>
@@ -954,6 +1000,17 @@ export default function App() {
               ) : null}
             </main>
           )
+        ) : null}
+
+        {route.name === 'practice' && practiceDrill ? (
+          <PracticePage
+            drill={practiceDrill}
+            sessionId={sessionId}
+            visual={visual}
+            onBack={back}
+            onResult={handlePracticeResult}
+            onOpenLibrary={openLibrary}
+          />
         ) : null}
 
         {route.name === 'reports' ? (

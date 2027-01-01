@@ -868,6 +868,94 @@
   background: #1e293b;
 }
 
+.rp-frames-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow: visible;
+}
+
+.rp-frame-compare {
+  width: auto;
+  min-width: 0;
+  background: #f8fafc;
+  border: 1px solid var(--rp-line);
+}
+
+.rp-frame-compare img {
+  height: 92px;
+}
+
+.rp-frame-compare figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  background: #1e293b;
+  font-weight: 700;
+}
+
+.rp-frame-index {
+  color: #93c5fd;
+}
+
+.rp-frame-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px 8px;
+}
+
+.rp-seg-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #475569;
+}
+
+.rp-seg-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rp-seg-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.rp-seg-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.rp-seg-fill.is-good,
+.rp-seg-row strong.is-good {
+  background: #16a34a;
+  color: #15803d;
+}
+
+.rp-seg-row strong.is-good {
+  background: none;
+  text-align: right;
+  font-weight: 700;
+}
+
+.rp-seg-fill.is-warn {
+  background: #f97316;
+}
+
+.rp-seg-row strong.is-warn {
+  color: #c2410c;
+  text-align: right;
+  font-weight: 700;
+}
+
 .rp-metrics {
   display: flex;
   flex-direction: column;

@@ -142,21 +142,52 @@ function VisualSection({ metrics, frames, error, items, isDemo, onReplay }) {
 
       {hasFrames ? (
         <>
-          <p className="rp-visual-sub">抓拍到的朗读瞬间</p>
-          <div className="rp-frames" role="list" aria-label="朗读时的镜头抓拍">
+          <p className="rp-visual-sub">
+            抓拍到的朗读瞬间（最多 6 次，每次都附本机分段数值，方便对比哪一段更稳）
+          </p>
+          <div className="rp-frames rp-frames-grid" role="list" aria-label="朗读时的镜头抓拍与分段对比">
             {frameList.map((frame, index) => {
               const at = Number(frame && frame.atSec);
               const label = Number.isFinite(at) ? Math.round(at) : index;
+              const segment = frame && frame.segment;
               return (
-                <figure className="rp-frame" role="listitem" key={`${label}-${index}`}>
+                <figure className="rp-frame rp-frame-compare" role="listitem" key={`${label}-${index}`}>
                   <img src={frame.dataUrl} alt={`朗读第 ${label} 秒的镜头抓拍`} />
-                  <figcaption>第 {label} 秒</figcaption>
+                  <figcaption>
+                    <span>第 {label} 秒</span>
+                    <span className="rp-frame-index">#{index + 1}</span>
+                  </figcaption>
+                  {segment ? (
+                    <div className="rp-frame-seg">
+                      {VISUAL_METRIC_META.map((meta) => {
+                        const raw = Number(segment[meta.key]);
+                        const valid = Number.isFinite(raw);
+                        const pct = valid ? Math.round(Math.max(0, Math.min(1, raw)) * 100) : 0;
+                        const line = Math.round(meta.threshold * 100);
+                        const good = meta.key === 'head_down_ratio' ? pct <= line : pct >= line;
+                        return (
+                          <div className="rp-seg-row" key={meta.key}>
+                            <span className="rp-seg-label">{meta.label}</span>
+                            <span className="rp-seg-track" aria-hidden="true">
+                              <span
+                                className={`rp-seg-fill ${good ? 'is-good' : 'is-warn'}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </span>
+                            <strong className={good ? 'is-good' : 'is-warn'}>
+                              {valid ? `${pct}%` : '—'}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </figure>
               );
             })}
           </div>
           <p className="rp-visual-privacy">
-            抓拍画面只保存在这台设备上、只在本页显示，不会上传到服务器。
+            抓拍画面与分段数值只保存在这台设备上、只在本页显示，不会上传到服务器。
           </p>
         </>
       ) : null}

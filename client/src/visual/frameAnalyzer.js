@@ -19,16 +19,18 @@ import {
 const SAMPLE_INTERVAL_MS = 200;
 const FRAME_WIDTH = 64;
 const FRAME_HEIGHT = 48;
-// Small local stills captured during the recording for the report's
-// "朗读瞬间" strip. They stay as JPEG data URLs in memory on the device and
-// are never uploaded; only the six aggregate numbers are sent to the backend.
+// Six local stills captured across the recording for the report's
+// "朗读瞬间" strip, each paired with the local aggregate numbers of that
+// segment so multiple moments can be compared. They stay as JPEG data URLs
+// on the device and are never uploaded; only the six whole-session aggregate
+// numbers are sent to the backend.
 const SNAPSHOT_WIDTH = 192;
 const SNAPSHOT_HEIGHT = 144;
 const SNAPSHOT_JPEG_QUALITY = 0.72;
-const MAX_SNAPSHOTS = 8;
-const DEFAULT_SNAPSHOT_INTERVAL_MS = 6000;
-const MIN_SNAPSHOT_INTERVAL_MS = 2500;
-const MAX_SNAPSHOT_INTERVAL_MS = 15000;
+export const MAX_SNAPSHOTS = 6;
+const DEFAULT_SNAPSHOT_INTERVAL_MS = 2500;
+const MIN_SNAPSHOT_INTERVAL_MS = 1000;
+const MAX_SNAPSHOT_INTERVAL_MS = 10000;
 
 export class VisualAnalysisError extends Error {
   constructor(code, message) {
@@ -113,6 +115,7 @@ export class LocalVisualAnalyzer {
     this.modelFailed = false;
     this.snapshots = [];
     this.lastSnapshotAt = 0;
+    this.lastSnapshotAcc = null;
     this.snapshotIntervalMs = DEFAULT_SNAPSHOT_INTERVAL_MS;
     this.snapshotCanvas = null;
     this.snapshotContext = null;
@@ -145,6 +148,7 @@ export class LocalVisualAnalyzer {
     this.configureSnapshots(options);
     this.snapshots = [];
     this.lastSnapshotAt = 0;
+    this.lastSnapshotAcc = null;
     this.landmarkSource = resolveLandmarkSource();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -212,6 +216,7 @@ export class LocalVisualAnalyzer {
     this.lastGray = null;
     this.snapshots = [];
     this.lastSnapshotAt = 0;
+    this.lastSnapshotAcc = null;
   }
 
   /** Read-only copy of the local stills captured so far. */
@@ -237,10 +242,26 @@ export class LocalVisualAnalyzer {
       this.snapshotContext.drawImage(this.video, 0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
       const dataUrl = this.snapshotCanvas.toDataURL('image/jpeg', SNAPSHOT_JPEG_QUALITY);
       if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image')) {
+        const acc = this.accumulator;
+        const prev = this.lastSnapshotAcc || createVisualAccumulator();
+        const segFrames = Math.max(1, acc.frames_sampled - prev.frames_sampled);
+        const ratio = (key) => {
+          const value = (acc[key] - prev[key]) / segFrames;
+          return Math.round(Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)) * 1000) / 1000;
+        };
         this.snapshots.push({
           dataUrl,
           atSec: Math.round(((now - this.startedAt) / 1000) * 10) / 10,
+          // Local-only segment numbers for comparing the six captured moments.
+          segment: {
+            eye_contact_ratio: ratio('eye'),
+            head_down_ratio: ratio('head'),
+            gesture_activity: ratio('gesture'),
+            expression_variety: ratio('expression'),
+            frames_sampled: segFrames,
+          },
         });
+        this.lastSnapshotAcc = { ...acc };
         this.lastSnapshotAt = now;
       }
     } catch (error) {

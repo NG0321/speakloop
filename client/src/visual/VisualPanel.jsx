@@ -73,6 +73,7 @@ export default function VisualPanel({
         </div>
       ) : null}
 
+      {import.meta.env.DEV ? (
       <details className="vp-dev">
         <summary>开发调试入口：手动注入视觉指标（DEV-ONLY）</summary>
         <button type="button" className="vp-dev-btn" disabled={!enabled} onClick={onInjectDev}>
@@ -80,6 +81,7 @@ export default function VisualPanel({
         </button>
         <p className="vp-hint">需先打开上方开关；仅用于无摄像头环境演示上传字段，不代替真实本地抽样。</p>
       </details>
+      ) : null}
     </div>
   );
 }

@@ -88,7 +88,7 @@ task copyOfflineBackend(type: Copy) {
 
 task copyOfflineData(type: Copy) {
     from("${speakloopRepoRoot}/data") {
-        include "micro_drills.json"
+        include "*.json"
     }
     into "src/main/assets/speakloop_backend/data"
 }

@@ -46,6 +46,7 @@ from .pipeline.audio_features import extract_audio_features, AudioFeatureError
 from .pipeline.auto_judge import (
     BenchmarkError,
     build_comparison_item,
+    build_praise_item,
     compute_metrics,
     judge,
     load_benchmarks,
@@ -668,6 +669,13 @@ async def _run_diagnosis_pipeline(
         comparison.id = f"diag-{len(items) + 1:04d}"
         if comparison.id not in {item.id for item in items}:
             items.append(comparison)
+        praise = build_praise_item(
+            verdict, judge_metrics, benchmark, sub_skill="skill-0002"
+        )
+        if praise is not None:
+            praise.id = f"diag-{len(items) + 1:04d}"
+            if praise.id not in {item.id for item in items}:
+                items.append(praise)
     except Exception:
         log.info("Auto judge comparison item was not available.", exc_info=True)
 

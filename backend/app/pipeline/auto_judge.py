@@ -294,6 +294,53 @@ def build_comparison_item(
     )
 
 
+def build_praise_item(
+    verdict: JudgeVerdict,
+    metrics: Mapping[str, float],
+    benchmark: Benchmark,
+    *,
+    sub_skill: str,
+) -> DiagnosisItem | None:
+    """Build one plain-language praise item when the verdict passed.
+
+    Uses the same contract-valid OIS builder and forbidden-word fallback as
+    every other diagnosis item; never invents a new contract field.
+    """
+    if not verdict.passed:
+        return None
+    target = benchmark.target_wpm
+    low_wpm = round(target * (1.0 - _WPM_WINDOW_RATIO), 1)
+    high_wpm = round(target * (1.0 + _WPM_WINDOW_RATIO), 1)
+    duration = max(0.0, _safe_float(metrics.get("duration_sec")))
+    wpm = _safe_float(metrics.get("wpm"))
+    density = _safe_float(metrics.get("filler_density"))
+    coverage = _safe_float(metrics.get("coverage"), 1.0)
+    facts = ["本次朗读已经按参考稿完成"]
+    if low_wpm <= wpm <= high_wpm:
+        facts.append(f"语速 {wpm:.0f} WPM 落在 {low_wpm:.0f}—{high_wpm:.0f} WPM 区间")
+    else:
+        facts.append(f"整体得分 {verdict.score:.2f} 达到 {benchmark.min_score:.2f} 的过关线")
+    if density <= benchmark.max_filler_density:
+        facts.append(f"填充词密度 {density:.1f} 次/分未超过 {benchmark.max_filler_density:.1f} 次/分")
+    if coverage >= _COVERAGE_LIMIT:
+        facts.append(f"参考稿要点覆盖 {coverage:.0%}")
+    return build_rule_ois_item(
+        diagnosis_id="diag-0001",
+        dimension="content",
+        sub_skill=sub_skill or "skill-0002",
+        time_range=[0.0, round(duration, 3)],
+        observation="，".join(facts) + "。",
+        impact="听众更容易跟上你的节奏，要点句听起来更清楚，开口时也更从容。",
+        suggestion="把这一遍读得顺的片段记下来，录下一段时沿用同一节奏。",
+        evidence_ref="audio-ref-0001",
+        severity="low",
+        scaffold_level_required="L1",
+        fallback_original_text="本次朗读指标",
+        fallback_replacement_text="参考稿标准区间",
+        fallback_pass_criterion="沿用这一遍的语速与停顿再录 1 遍",
+    )
+
+
 __all__ = [
     "Benchmark",
     "BenchmarkError",
@@ -301,6 +348,7 @@ __all__ = [
     "CATEGORY_BY_SUB_SKILL",
     "DEFAULT_CATEGORY",
     "build_comparison_item",
+    "build_praise_item",
     "compute_metrics",
     "judge",
     "load_benchmarks",
