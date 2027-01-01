@@ -66,6 +66,24 @@ export async function listVideos(skill) {
   }
 }
 
+/** All skills' entries, newest first. Used by the in-app video platform. */
+export async function listAllVideos() {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const request = tx.objectStore(STORE).getAll();
+      request.onsuccess = () => {
+        const rows = Array.isArray(request.result) ? request.result : [];
+        resolve(rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+      };
+      request.onerror = () => reject(request.error);
+    });
+  } catch (_) {
+    return [];
+  }
+}
+
 /**
  * Add one entry. `file` (a File/Blob) takes priority over `url`; when both are
  * missing the promise rejects with a readable English code.

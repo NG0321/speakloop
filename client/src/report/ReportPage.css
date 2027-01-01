@@ -62,6 +62,46 @@
   color: var(--rp-muted);
 }
 
+.rp-time-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-time-title em {
+  font-style: normal;
+  font-size: 10.5px;
+  opacity: 0.9;
+}
+
+.rp-time-title.tone-l1 { color: #1d4ed8; background: #eaf1ff; }
+.rp-time-title.tone-l2 { color: #15803d; background: #e9f7ee; }
+.rp-time-title.tone-l3 { color: #b45309; background: #fff5e5; }
+.rp-time-title.tone-l4 { color: #b91c1c; background: #fdecec; }
+.rp-time-title.tone-na { color: #475569; background: #f1f5f9; }
+
+.rp-storage-link {
+  width: 100%;
+  margin: 12px 0 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cddcff;
+  border-radius: 12px;
+  background: #eaf1ff;
+  color: #1d4ed8;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
 .rp-banner {
   margin: 0;
   padding: 10px 14px;

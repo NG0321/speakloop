@@ -11,6 +11,7 @@ import {
   skillPlainName,
   statusPlain,
 } from '../labels.js';
+import { formatReportTimeFull, reportTone } from './reportCategories.js';
 
 /**
  * Report page.
@@ -458,7 +459,9 @@ export default function ReportPage({
   visualError = '',
   savedToAccount = false,
   loggedIn = false,
+  createdAt = null,
   onOpenLogin,
+  onOpenStorage,
   onGoTraining,
 }) {
   const [replayMessage, setReplayMessage] = useState('');
@@ -519,6 +522,7 @@ export default function ReportPage({
   const durationSec = sessionMeta ? sessionMeta.duration_sec : null;
   const anxietyBefore = sessionMeta ? sessionMeta.anxiety_before : null;
   const overallLevel = data ? data.overall_scaffold_level : null;
+  const tone = reportTone(overallLevel);
 
   return (
     <main className="rp-page">
@@ -529,7 +533,13 @@ export default function ReportPage({
         </button>
         <div className="rp-topbar-title">
           <h1>诊断报告</h1>
-          <p>逐条可回源的 OIS 反馈</p>
+          {createdAt ? (
+            <span className={`rp-time-title ${tone.cls}`}>
+              🕒 {formatReportTimeFull(createdAt)}<em>{tone.short}</em>
+            </span>
+          ) : (
+            <p>逐条可回源的 OIS 反馈</p>
+          )}
         </div>
       </header>
 
@@ -553,6 +563,12 @@ export default function ReportPage({
       ) : null}
       {!isDemo && savedToAccount ? (
         <p className="rp-save-ok">已保存到本人账号（录音、镜头抓拍与报告仅保存在本机）</p>
+      ) : null}
+
+      {!isDemo && onOpenStorage ? (
+        <button type="button" className="rp-storage-link" onClick={onOpenStorage}>
+          📂 这份报告的录音与镜头抓拍保存在本机哪里？打开「本机数据」 →
+        </button>
       ) : null}
 
       <ConsistencyBanner isDemo={isDemo} transcript={transcript} items={items} onBack={onBack} />

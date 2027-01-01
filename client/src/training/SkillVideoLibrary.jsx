@@ -28,7 +28,7 @@ function formatSize(bytes) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function SkillVideoLibrary({ skill, skillLabel }) {
+export default function SkillVideoLibrary({ skill, skillLabel, onOpenLibrary }) {
   const [open, setOpen] = useState(false);
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -166,6 +166,16 @@ export default function SkillVideoLibrary({ skill, skillLabel }) {
               🔍 到必应找示范视频
             </a>
           </div>
+
+          {onOpenLibrary ? (
+            <button
+              type="button"
+              className="tp-video-platform-link"
+              onClick={() => onOpenLibrary(skill)}
+            >
+              打开软件内的「视频库」平台（可直接添加 / 播放 / 管理）→
+            </button>
+          ) : null}
 
           {loading ? (
             <p className="tp-video-meta">正在读取本地视频库…</p>

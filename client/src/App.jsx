@@ -30,6 +30,8 @@ import TeleprompterPage from './record/TeleprompterPage.jsx';
 import ReportsTab from './reports/ReportsTab.jsx';
 import MePage from './me/MePage.jsx';
 import LoginPage from './account/LoginPage.jsx';
+import VideoLibraryPage from './library/VideoLibraryPage.jsx';
+import LocalDataPage from './storage/LocalDataPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
@@ -59,7 +61,7 @@ const GUEST_SESSION_ID = 'sess-0001';
 const AUTH_STORAGE_KEY = 'speakloop.auth.v1';
 const DEFAULT_REFERENCE_TEXT = 'Good morning. Today I will talk about three small steps.';
 const ROOT_ROUTE = { name: 'record' };
-const TAB_ROUTE_NAMES = new Set(['record', 'training', 'reports', 'me']);
+const TAB_ROUTE_NAMES = new Set(['record', 'training', 'reports', 'library', 'me']);
 
 function sessionIdFor(account) {
   return account && account.user_id ? `sess-${account.user_id}` : GUEST_SESSION_ID;
@@ -166,6 +168,8 @@ export default function App() {
   const [trainingError, setTrainingError] = useState('');
   const [previousSkills, setPreviousSkills] = useState(null);
   const [accountLoading, setAccountLoading] = useState(false);
+  // Skill filter used when the video platform is opened from a drill card.
+  const [librarySkill, setLibrarySkill] = useState(null);
 
   // ---- Account state: signed-in user profile + token stored on this device
   const [user, setUser] = useState(null);
@@ -236,6 +240,22 @@ export default function App() {
   const openLogin = useCallback(() => {
     navigate({ name: 'login' });
   }, [navigate]);
+
+  // Jump to the on-device data explanation page.
+  const openStorage = useCallback(() => {
+    if (routeRef.current && routeRef.current.name === 'storage') return;
+    navigate({ name: 'storage' });
+  }, [navigate]);
+
+  // Open the in-app video platform, optionally pre-filtered to one skill.
+  const openLibrary = useCallback(
+    (skill) => {
+      setLibrarySkill(skill || null);
+      if (routeRef.current && routeRef.current.name === 'library') return;
+      navigate({ name: 'library' });
+    },
+    [navigate],
+  );
 
   const applyReportPatch = useCallback((reportId, patch) => {
     setReports((prev) =>
@@ -742,6 +762,9 @@ export default function App() {
         void loadLiveTraining();
         return;
       }
+      if (tab === 'library' && routeRef.current.name !== 'library') {
+        setLibrarySkill(null);
+      }
       if (routeRef.current.name === tab) return;
       navigate({ name: tab });
     },
@@ -955,6 +978,7 @@ export default function App() {
                 isDemo={trainingIsDemo}
                 onSubmit={handleSubmitDrill}
                 onRefresh={refreshTrainingSkills}
+                onOpenLibrary={openLibrary}
                 previousSkills={previousSkills}
               />
             </>
@@ -989,6 +1013,26 @@ export default function App() {
             loggedIn={Boolean(user)}
             onOpen={openReportById}
             onStartTest={() => goTab('record')}
+            onOpenStorage={openStorage}
+          />
+        ) : null}
+
+        {route.name === 'library' ? (
+          <VideoLibraryPage
+            initialSkill={librarySkill}
+            onGoTraining={() => goTab('training')}
+            onOpenStorage={openStorage}
+          />
+        ) : null}
+
+        {route.name === 'storage' ? (
+          <LocalDataPage
+            reports={reports}
+            loggedIn={Boolean(user)}
+            onBack={back}
+            onOpenReport={openReportById}
+            onOpenLogin={openLogin}
+            onOpenLibrary={() => goTab('library')}
           />
         ) : null}
 
@@ -1007,6 +1051,9 @@ export default function App() {
             onOpenDemoVisual={() => openDemoReport(DEV_VISUAL_REPORT_RESULT)}
             onOpenDemoTraining={() => openTrainingDemo(MOCK_TRAINING_DATA)}
             onOpenDemoTrainingLow={() => openTrainingDemo(MOCK_TRAINING_DATA_LOW)}
+            onOpenStorage={openStorage}
+            onOpenLibrary={() => openLibrary(null)}
+            userKey={user ? user.user_id : 'guest'}
           />
         ) : null}
 
@@ -1027,7 +1074,9 @@ export default function App() {
               visualError={activeReport.visualError || ''}
               savedToAccount={Boolean(activeReport.persisted)}
               loggedIn={Boolean(user)}
+              createdAt={activeReport.createdAt || null}
               onOpenLogin={openLogin}
+              onOpenStorage={openStorage}
               onBack={back}
               onGoTraining={() => goTab('training')}
             />

@@ -158,6 +158,7 @@ function DrillCard({
   isDemo,
   highlighted = false,
   cardRef = null,
+  onOpenLibrary,
 }) {
   const { phase, toggle } = useAutoPractice({
     drillId: drill.id,
@@ -240,7 +241,11 @@ function DrillCard({
           </div>
         </details>
       ) : null}
-      <SkillVideoLibrary skill={drill.related_sub_skill} skillLabel={skillName} />
+      <SkillVideoLibrary
+        skill={drill.related_sub_skill}
+        skillLabel={skillName}
+        onOpenLibrary={onOpenLibrary}
+      />
     </article>
   );
 }
@@ -250,6 +255,7 @@ export default function TrainingPage({
   isDemo,
   onSubmit,
   onRefresh,
+  onOpenLibrary,
   previousSkills,
 }) {
   const [skills, setSkills] = useState(() => readSkills(data));
@@ -529,6 +535,7 @@ export default function TrainingPage({
                 onAutoError={handleAutoError}
                 isDemo={isDemo}
                 highlighted={highlightId === drill.id}
+                onOpenLibrary={onOpenLibrary}
                 cardRef={(node) => {
                   if (node) drillRefs.current.set(drill.id, node);
                   else drillRefs.current.delete(drill.id);

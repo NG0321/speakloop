@@ -95,3 +95,13 @@ export function ArrowLeftIcon() {
     </Svg>
   );
 }
+
+export function LibraryIcon() {
+  return (
+    <Svg>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M3 9h18" />
+      <path d="M10.5 12.5v4l3.5-2-3.5-2Z" />
+    </Svg>
+  );
+}

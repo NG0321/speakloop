@@ -2,7 +2,9 @@ package com.speakloop.app;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
@@ -12,11 +14,52 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private static final int STARTUP_PERMISSIONS_REQUEST_CODE = 1001;
+    private static final int ALBUM_PERMISSION_REQUEST_CODE = 1002;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        registerAlbumBridge();
         requestStartupPermissions();
+    }
+
+    // Exposes a tiny permission helper to the avatar picker: the web UI asks
+    // the user first, then calls requestPermission()/hasPermission() before
+    // opening the system gallery chooser. No image data crosses this bridge.
+    private void registerAlbumBridge() {
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().addJavascriptInterface(new AlbumPermissionBridge(), "SpeakLoopAlbum");
+        }
+    }
+
+    private String albumPermission() {
+        return Build.VERSION.SDK_INT >= 33
+                ? Manifest.permission.READ_MEDIA_IMAGES
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    private boolean hasAlbumPermission() {
+        return ContextCompat.checkSelfPermission(this, albumPermission())
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private class AlbumPermissionBridge {
+        @JavascriptInterface
+        public boolean hasPermission() {
+            return hasAlbumPermission();
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            runOnUiThread(() -> {
+                if (!hasAlbumPermission()) {
+                    ActivityCompat.requestPermissions(
+                            MainActivity.this,
+                            new String[]{albumPermission()},
+                            ALBUM_PERMISSION_REQUEST_CODE);
+                }
+            });
+        }
     }
 
     // Hardware back first walks the in-app navigation stack (the React app

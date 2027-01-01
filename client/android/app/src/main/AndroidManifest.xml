@@ -47,6 +47,12 @@
          declines, the WebView getUserMedia() path asks again when they switch
          the camera feature on. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Local album access for the avatar crop feature. Android 13+ uses
+         READ_MEDIA_IMAGES; older versions use READ_EXTERNAL_STORAGE. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />

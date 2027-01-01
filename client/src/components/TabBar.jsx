@@ -1,9 +1,10 @@
-import { MicIcon, TrainingIcon, ReportIcon, UserIcon } from './icons.jsx';
+import { MicIcon, TrainingIcon, ReportIcon, LibraryIcon, UserIcon } from './icons.jsx';
 
 const TABS = [
   { key: 'record', label: '演讲测试', Icon: MicIcon },
   { key: 'training', label: '专业培训', Icon: TrainingIcon },
   { key: 'reports', label: '诊断报告', Icon: ReportIcon },
+  { key: 'library', label: '视频库', Icon: LibraryIcon },
   { key: 'me', label: '我的', Icon: UserIcon },
 ];
 

@@ -1,19 +1,10 @@
 import { MicIcon, ReportIcon } from '../components/icons.jsx';
 import { levelText } from '../labels.js';
-
-function formatDateTime(timestamp) {
-  if (!timestamp) return '刚刚';
-  try {
-    return new Date(timestamp).toLocaleString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch (_) {
-    return '刚刚';
-  }
-}
+import {
+  REPORT_TONES,
+  formatReportTimeTitle,
+  reportTone,
+} from '../report/reportCategories.js';
 
 function formatDuration(seconds) {
   const value = Number(seconds);
@@ -23,9 +14,17 @@ function formatDuration(seconds) {
 
 /**
  * 诊断报告列表：只展示本机当前会话中由 POST /diagnose 真实返回的报告。
+ * Each report's timestamp is framed in a colour-coded title badge at its
+ * top-left; the colour comes from the backend overall_scaffold_level.
  * Demo fixtures are never listed here; they live behind the DEV-ONLY entry.
  */
-export default function ReportsTab({ reports, loggedIn = false, onOpen, onStartTest }) {
+export default function ReportsTab({
+  reports,
+  loggedIn = false,
+  onOpen,
+  onStartTest,
+  onOpenStorage,
+}) {
   const list = Array.isArray(reports) ? reports : [];
   const persistedCount = list.filter((item) => item && item.persisted).length;
 
@@ -55,25 +54,41 @@ export default function ReportsTab({ reports, loggedIn = false, onOpen, onStartT
         </section>
       ) : (
         <>
+          <section className="report-legend">
+            <h2>按建议台阶分色 · 左上角是报告时间</h2>
+            <div className="report-legend-row">
+              {Object.values(REPORT_TONES).map((tone) => (
+                <span key={tone.cls} className={`report-tone-chip ${tone.cls}`}>
+                  {tone.short}
+                </span>
+              ))}
+            </div>
+          </section>
+
           <p className="tab-meta">
             {loggedIn
               ? `账号下共 ${list.length} 份报告（${persistedCount} 份已保存到本机账号）`
               : `本次会话共 ${list.length} 份报告（未登录，仅保存在内存中）`}
           </p>
+
           <ul className="report-list">
             {list.map((report) => {
               const meta = report.data && report.data.session_meta ? report.data.session_meta : {};
               const items = report.data && Array.isArray(report.data.items) ? report.data.items : [];
               const overall = report.data ? report.data.overall_scaffold_level : null;
+              const tone = reportTone(overall);
               return (
-                <li key={report.id} className="report-item">
+                <li key={report.id} className={`report-item ${tone.cls}`}>
                   <button
                     type="button"
                     className="report-item-btn"
                     onClick={() => onOpen(report.id)}
                   >
                     <span className="report-item-main">
-                      <span className="report-item-time">{formatDateTime(report.createdAt)}</span>
+                      <span className={`report-time-title ${tone.cls}`}>
+                        🕒 {formatReportTimeTitle(report.createdAt)}
+                        <em>{tone.short}</em>
+                      </span>
                       <strong>{items.length} 条诊断建议</strong>
                       <span className="report-item-meta">
                         时长 {formatDuration(meta.duration_sec)} · 建议台阶{' '}
@@ -86,6 +101,12 @@ export default function ReportsTab({ reports, loggedIn = false, onOpen, onStartT
               );
             })}
           </ul>
+
+          {onOpenStorage ? (
+            <button type="button" className="report-storage-link" onClick={onOpenStorage}>
+              📂 这些报告的录音和镜头抓拍保存在哪里？打开「本机数据」 →
+            </button>
+          ) : null}
         </>
       )}
     </main>

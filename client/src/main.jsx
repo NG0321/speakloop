@@ -7,6 +7,8 @@ import './report/ReportPage.css';
 import './training/TrainingPage.css';
 import './visual/VisualPanel.css';
 import './account/account.css';
+import './library/library.css';
+import './storage/localData.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

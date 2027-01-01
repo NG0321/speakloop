@@ -286,3 +286,103 @@
   color: #64748b;
   line-height: 1.6;
 }
+
+/* ---------- Avatar picker (album permission + in-app crop) ---------- */
+
+.me-avatar-btn {
+  position: relative;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.me-avatar-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--brand, #2563eb);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.me-avatar-links {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.me-avatar-links button {
+  padding: 3px 0;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 0.95;
+}
+
+.av-file-input {
+  display: none;
+}
+
+.av-canvas-wrap {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.av-canvas {
+  display: block;
+  width: 260px;
+  height: 260px;
+}
+
+.av-crop-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.32);
+  pointer-events: none;
+}
+
+.av-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.av-zoom input {
+  flex: 1;
+}
+
+.av-error {
+  margin: 12px 0 0;
+  color: var(--red, #dc2626);
+  font-size: 12px;
+  line-height: 1.6;
+}
