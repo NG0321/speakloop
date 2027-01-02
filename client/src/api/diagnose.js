@@ -67,6 +67,7 @@ export async function postDiagnose({
   scenarioParams,
   anxietyBefore,
   visualMetrics,
+  focusSubSkills,
   signal,
 }) {
   const form = new FormData();
@@ -85,6 +86,11 @@ export async function postDiagnose({
   // did not enable camera analysis omit the field entirely (unchanged behaviour).
   if (visualMetrics !== null && visualMetrics !== undefined) {
     form.append('visual_metrics', JSON.stringify(visualMetrics));
+  }
+  // Optional picker scope: exact dimension codes (A2, B1-B7, C1-C4). Omitted
+  // when nothing is selected so the backend keeps its full-report behaviour.
+  if (Array.isArray(focusSubSkills) && focusSubSkills.length > 0) {
+    form.append('focus_sub_skills', JSON.stringify(focusSubSkills));
   }
 
   await waitForLocalBackend();

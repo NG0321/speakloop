@@ -57,6 +57,7 @@
 | `reference_text` | str | 是 | 英文参考稿；为空返回 `EMPTY_REFERENCE_TEXT` |
 | `scenario_params` | JSON str | 否 | 见契约 4.5，不合法返回 `BAD_SCENARIO_PARAMS` |
 | `anxiety_before` | int | 否 | 1—5；超出范围返回 `INVALID_REQUEST` |
+| `focus_sub_skills` | JSON str | 否 | 评析维度选择页的已选编号：`["A2","B1",…,"C4"]`，只接受 12 个编号（A2、B1—B7、C1—C4），未知编号忽略、非法 JSON 返回 `INVALID_REQUEST`。省略或为空时维持全量评析；给出时报告只保留所选编号对应的条目（`sub_skill` 命中或属于该编号），所选但本次没产出问题的编号由服务端补 1 条该编号条目（用已实测的 `evaluation` 对照区间或参考稿文本生成，仍经 `build_rule_ois_item` 与 5.2 唯一禁止词表；未启用转写时内容类条目如实写明未逐句核对）；非选项类的视觉镜头项（`skill-visual-*`）与 `skill-evidence-0001` 提示项始终保留；`silent/sparse/unknown` 证据门控优先、不受该字段影响 |
 | `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `face_visible_ratio` / `frames_sampled` / `duration_sec`），另可带可选 `framing`（`head` / `half` / `full`，缺省或非法时按 `half` 处理；`head` 表示画面只拍到头，后端跳过手势项）；只传数值，不上传原始画面或小视频；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；后端按既有 `scenario_params` 对镜头项加权（观众 ≥100 的竞赛演讲更重视眼神对视、手势项降级；10—99 的报告场景更重视手势等肢体语言；1—9 的面试/口语考试更重视眼神、手势降级）；`face_visible_ratio`（0—1，缺省按 1.0）低于 0.25 时只返回 1 条 `skill-visual-face`「请正视摄像头」条目（`severity=high`、`scaffold_level_required=L1`），其余镜头指标不参与评价；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
 
 > `session_meta` 与 `transcript` 由服务端根据音频生成，不作为请求字段。客户端不传转写文本。
@@ -67,6 +68,8 @@
 > - `unknown`（无法解码为 16-bit PCM WAV 等）：提示条目 `suggestion` 以「请重新录制」开头。
 > - `ok`：返回五维实测对照生成的 0—3 条 OIS（`pace→B5/fluency`、`intonation→B6/prosody`、`stress→B2/prosody`、`tone→B7/prosody`、`phrasing→B3/fluency`，对照本地 `data/speech_corpus.json` 100 份演讲参考的区间），全部落在区间内时给 2 条 `severity=low` 的亮点条目；OIS 文本一律经 `build_rule_ois_item` 与 5.2 唯一禁止词表校验。
 > - 没有可用语音转写（如未安装 Whisper）时 `transcript.full_text` 为空、`words=[]`，不会把参考稿回显成逐字稿；此时内容类诊断跳过，评析全部来自实测数据。
+
+> **维度范围（`focus_sub_skills`，HTTP 层行为，不改第 4 节字段）**：评析维度选择页把勾选的编号原样放进该字段（`client/src/dimensions/dimensionData.js` 的 12 个编号与 `labels.js` 文案逐字一致）。服务端 `pipeline/focus_scope.py` 负责范围化：未传/为空 → 与原来完全一致；传入 → `items` 只包含所选编号的条目，按选择页顺序（A→B→C）排列，每个所选编号至少 1 条（已实测出问题的保留实测条目；落在区间内或未启用转写/未做音素识别的用实测值或参考稿文本补 1 条，如 A2 查参考稿首句是否套话、C2 查顺序词、C3 查例子/理由、C4 查冗词长句、B1/B4 如实写明未逐词核对），未选编号不出现；`skill-visual-*` 镜头项与 `skill-evidence-0001` 证据提示项始终保留；`overall_scaffold_level` 按范围化后的条目重新取最高台阶。
 
 **响应字段**：`DiagnosisResult`，根对象仅 `session_meta`、`transcript`、`items`、`skill_states`、`overall_scaffold_level` 五字段（契约 4.7）。
 

@@ -61,6 +61,7 @@ from .pipeline.content_diagnosis import (
 )
 from .pipeline.drill_manager import load_drills
 from .pipeline.evidence_feedback import build_audio_evidence_item
+from .pipeline.focus_scope import parse_focus_field, scope_items
 from .pipeline.prosody import (
     EvidenceAssessment,
     PROMPT_RETRY,
@@ -673,6 +674,7 @@ async def _run_diagnosis_pipeline(
     audio_filename: str | None,
     visual_metrics: dict[str, Any] | None,
     context_out: dict[str, Any] | None = None,
+    focus_sub_skills: list[str] | None = None,
 ) -> DiagnosisResult:
     """Assemble DiagnosisResult from measured audio evidence and content rules.
 
@@ -750,6 +752,7 @@ async def _run_diagnosis_pipeline(
                 "heard_words": heard_words,
                 "asr_verified": asr_verified,
                 "speech_sec": prosody.speech_sec if prosody is not None else None,
+                "focus_sub_skills": list(focus_sub_skills or []),
             }
         )
 
@@ -891,6 +894,22 @@ async def _run_diagnosis_pipeline(
         items = _coerce_items(_fallback_items(duration_sec))
         skill_states = []
 
+    # Picker scope: keep only the codes the learner selected and fill selected
+    # codes that produced no finding (no-op when the field was not sent).
+    if focus_sub_skills:
+        try:
+            items = scope_items(
+                items,
+                focus_sub_skills,
+                reference_text=reference_text,
+                evaluation=evaluation,
+                asr_verified=asr_verified,
+                duration_sec=duration_sec,
+                heard_words=heard_words,
+            )
+        except Exception:
+            log.warning("Focus scoping failed; keeping the full diagnosis.", exc_info=True)
+
     overall = _derive_scaffold(items)
 
     return DiagnosisResult(
@@ -982,6 +1001,7 @@ async def diagnose(
     scenario_params: str | None = Form(None),
     anxiety_before: int | None = Form(None),
     visual_metrics: str | None = Form(None),
+    focus_sub_skills: str | None = Form(None),
 ) -> DiagnosisResult:
     """Upload audio and return one DiagnosisResult (async, no streaming)."""
     _check_session_id(session_id)
@@ -990,6 +1010,10 @@ async def diagnose(
     scenario = _parse_scenario_params(scenario_params)
     _check_anxiety(anxiety_before, "INVALID_REQUEST")
     parsed_visual_metrics = _parse_visual_metrics(visual_metrics)
+    try:
+        focus = parse_focus_field(focus_sub_skills)
+    except ValueError as exc:
+        raise ApiError(400, "INVALID_REQUEST", str(exc)) from exc
     if not (file.content_type or "").startswith("audio/"):
         raise ApiError(415, "UNSUPPORTED_AUDIO_TYPE", "Uploaded file is not audio.")
 
@@ -1007,6 +1031,7 @@ async def diagnose(
     context: dict[str, Any] = {
         "features": features,
         "reference_text": reference_text,
+        "focus_sub_skills": focus,
     }
     AUTO_JUDGE_CONTEXT[session_id] = context
 
@@ -1021,6 +1046,7 @@ async def diagnose(
             file.filename,
             parsed_visual_metrics,
             context_out=context,
+            focus_sub_skills=focus,
         )
     except ApiError:
         raise

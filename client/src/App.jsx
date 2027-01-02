@@ -41,6 +41,11 @@ import VideoLibraryPage from './library/VideoLibraryPage.jsx';
 import LocalDataPage from './storage/LocalDataPage.jsx';
 import ShadowPage from './shadow/ShadowPage.jsx';
 import TabBar from './components/TabBar.jsx';
+import DimensionPickerPage from './dimensions/DimensionPickerPage.jsx';
+import {
+  readDimensionSelection,
+  saveDimensionSelection,
+} from './dimensions/dimensionData.js';
 import { useNavStack } from './navigation/useNavStack.js';
 import { useVisualAnalysis } from './visual/useVisualAnalysis.js';
 import { DEV_VISUAL_REPORT_RESULT } from './visual/devVisualFixtures.js';
@@ -179,6 +184,11 @@ export default function App() {
   );
   const cameraFramingRef = useRef(cameraFraming);
   cameraFramingRef.current = cameraFraming;
+  // Picker codes (A2, B1-B7, C1-C4) the learner chose for the next report;
+  // persisted on this device and sent as focus_sub_skills with /diagnose.
+  const [focusCodes, setFocusCodes] = useState(() => readDimensionSelection());
+  const focusRef = useRef(focusCodes);
+  focusRef.current = focusCodes;
   const [message, setMessage] = useState('');
   const [pendingBlob, setPendingBlob] = useState(null);
 
@@ -559,6 +569,9 @@ export default function App() {
           // P1: optional aggregated numbers only (never frames or video), or
           // undefined when camera analysis was not enabled for this recording.
           visualMetrics: visualInfo.metrics || undefined,
+          // Picker selection: the exact option codes (A2, B1-B7, C1-C4) so the
+          // report covers only the dimensions chosen on the picker page.
+          focusSubSkills: focusRef.current,
           signal: controller.signal,
         });
         logDiagnosisResult(payload);
@@ -842,12 +855,26 @@ export default function App() {
       setMessage('请先填写英文参考稿，再开始测试。');
       return;
     }
-    if (!readGuide().privacySeen) {
-      setPrivacyOpen(true);
-      return;
-    }
-    openConsentSheet();
-  }, [referenceText, openConsentSheet]);
+    navigate({ name: 'dimensions' });
+  }, [referenceText, navigate]);
+
+  // Confirm on the picker page: remember the exact codes on this device, then
+  // continue with the existing first-run privacy notice / consent sheet flow.
+  const handleDimensionsConfirm = useCallback(
+    (codes) => {
+      const saved = saveDimensionSelection(codes);
+      const next = saved.length > 0 ? saved : readDimensionSelection();
+      focusRef.current = next;
+      setFocusCodes(next);
+      if (!readGuide().privacySeen) {
+        navigate({ name: 'record' }, { replace: true });
+        setPrivacyOpen(true);
+        return;
+      }
+      navigate({ name: 'record', consent: true }, { replace: true });
+    },
+    [navigate],
+  );
 
   const handlePrivacyConfirm = useCallback(() => {
     markGuide({ privacySeen: true });
@@ -1238,6 +1265,14 @@ export default function App() {
   return (
     <div className={`app-shell${showTabBar ? ' has-tabbar' : ''}`}>
       <div className="app-content">
+        {route.name === 'dimensions' ? (
+          <DimensionPickerPage
+            initialSelected={focusCodes}
+            onBack={back}
+            onConfirm={handleDimensionsConfirm}
+          />
+        ) : null}
+
         {route.name === 'record' ? (
           <RecordPage
             key={homeKey}
