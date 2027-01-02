@@ -175,31 +175,6 @@ def build_diagnosis_items(
             }
         )
 
-    if not cards:
-        snippet = " ".join(w.text for w in words[:8]) or transcript.full_text[:60] or "the opening sentence"
-        cards.append(
-            {
-                "id": "diag-0001",
-                "dimension": "content",
-                "sub_skill": "skill-0004",
-                "time_range": [0.0, max(0.0, float(duration_sec))],
-                "observation": (
-                    "（模板生成）No filler word or reference keyword gap was detected "
-                    "in the transcript."
-                ),
-                "impact": "The listener can follow the key points without extra sounds.",
-                "suggestion": _template_suggestion(
-                    0.0,
-                    snippet,
-                    "the same key points in three short sentences",
-                    "each sentence within twelve words",
-                ),
-                "evidence_ref": "audio-ref-0001",
-                "severity": "low",
-                "scaffold_level_required": "L4",
-            }
-        )
-
     if len(cards) > 2:
         cards = cards[:2]
     log.info("Generated %d local diagnosis cards", len(cards))

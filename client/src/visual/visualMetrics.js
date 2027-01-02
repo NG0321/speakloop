@@ -40,6 +40,7 @@ export function createVisualAccumulator() {
     head: 0,
     gesture: 0,
     expression: 0,
+    face: 0,
     landmark_frames: 0,
     framing_head: 0,
     framing_half: 0,
@@ -204,6 +205,10 @@ export function computeFrameStats(data, previousGray, width, height) {
     lowerMotion: lowerCount ? lower / lowerCount : 0,
     upperMotion: upperCount ? upper / upperCount : 0,
     framing,
+    // A face/skin region was found in the upper frame zone: the face is in
+    // view. When the frame shows no skin region at all (ceiling, wall, lens
+    // covered) this is 0 and the backend can prompt the user to face the camera.
+    faceVisible: framing ? 1 : 0,
   };
 }
 
@@ -212,12 +217,18 @@ export function computeFrameStats(data, previousGray, width, height) {
  * session and each short clip can aggregate frames independently.
  */
 export function extractSampleValues(stats, landmarks) {
+  const frameFace =
+    stats && Number.isFinite(stats.faceVisible) ? clamp01(stats.faceVisible) : 1;
   if (landmarks) {
     return {
       eye: clamp01(landmarks.eyeContact),
       head: clamp01(landmarks.headDown),
       gesture: clamp01(landmarks.gesture),
       expression: clamp01(landmarks.expression),
+      face:
+        landmarks.faceVisible !== undefined && landmarks.faceVisible !== null
+          ? clamp01(landmarks.faceVisible)
+          : 1,
       landmark: true,
     };
   }
@@ -228,6 +239,7 @@ export function extractSampleValues(stats, landmarks) {
     expression: clamp01(
       Math.min(1, Math.abs(stats.upperMotion - stats.centerMotion) * 4),
     ),
+    face: frameFace,
     landmark: false,
   };
 }
@@ -247,6 +259,7 @@ export function accumulateVisualSample(accumulator, stats, landmarks) {
   accumulator.head += values.head;
   accumulator.gesture += values.gesture;
   accumulator.expression += values.expression;
+  accumulator.face = (Number.isFinite(accumulator.face) ? accumulator.face : 0) + values.face;
   const key = framingKey(stats.framing);
   if (key) accumulator[key] += 1;
   return accumulator;
@@ -266,11 +279,13 @@ export function median(values) {
 export function finalizeVisualMetrics(accumulator, durationSec) {
   const frames = accumulator ? accumulator.frames_sampled : 0;
   if (!frames) return null;
+  const faceSum = Number.isFinite(accumulator.face) ? accumulator.face : frames;
   const metrics = {
     eye_contact_ratio: round3(clamp01(accumulator.eye / frames)),
     head_down_ratio: round3(clamp01(accumulator.head / frames)),
     gesture_activity: round3(clamp01(accumulator.gesture / frames)),
     expression_variety: round3(clamp01(accumulator.expression / frames)),
+    face_visible_ratio: round3(clamp01(faceSum / frames)),
     frames_sampled: frames,
     duration_sec: round3(Math.max(0, Number(durationSec) || 0)),
   };

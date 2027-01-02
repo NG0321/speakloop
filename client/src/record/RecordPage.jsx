@@ -107,11 +107,14 @@ export default function RecordPage({
   onRetry,
   onRestart,
   onViewLatest,
+  onImportMedia,
 }) {
   const textareaRef = useRef(null);
+  const importInputRef = useRef(null);
   const sceneDetailsRef = useRef(null);
   const delTimerRef = useRef(null);
   const [refError, setRefError] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   // Scenario selection:
   // - forceCustom: the 「自定义」 tile (or a manual edit) is the active choice;
   // - sceneOpen: the detail panel is expanded (opened by tapping 自定义);
@@ -180,6 +183,33 @@ export default function RecordPage({
     }
     setRefError(false);
     onRequestStart();
+  };
+
+  // 「从相册导入」: hand the picked gallery audio/video file to App, which
+  // decodes it locally and runs the same diagnosis as a live recording.
+  const handleImportClick = () => {
+    if (!referenceText.trim()) {
+      setRefError(true);
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        if (typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+      return;
+    }
+    setRefError(false);
+    if (importInputRef.current) importInputRef.current.click();
+  };
+
+  const handleImportPick = (event) => {
+    const input = event && event.target;
+    const file = input && input.files && input.files[0];
+    if (input) input.value = '';
+    if (!file || !onImportMedia) return;
+    setImportBusy(true);
+    Promise.resolve(onImportMedia(file)).finally(() => setImportBusy(false));
   };
 
   const handleCameraMode = (mode) => {
@@ -789,6 +819,25 @@ export default function RecordPage({
             <MicIcon />
             开始演讲测试
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block rec-import-btn"
+            onClick={handleImportClick}
+            disabled={isBusy || importBusy}
+          >
+            {importBusy || phase === 'uploading' ? '正在读取导入的文件…' : '从相册导入视频 / 音频'}
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="audio/*,video/*"
+            className="rec-import-input"
+            onChange={handleImportPick}
+            aria-label="从相册选择演讲视频或音频"
+          />
+          <p className="rec-import-note">
+            从手机相册选一段演讲视频或录音，在本机转成音频后直接生成报告；视频会抽几帧检查是否拍到正脸。
+          </p>
           <p className="rec-footnote">
             {referenceText.trim() ? `约 ${formatEstimate(estimateSec)} · ` : ''}
             最多录 {limitSec} 秒 · 全程在本机完成

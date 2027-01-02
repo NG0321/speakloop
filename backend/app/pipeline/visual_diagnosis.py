@@ -413,6 +413,38 @@ def diagnose_visual(
     )
     gesture_cap = profile.gesture_max_severity if profile is not None else None
 
+    face_visible = _metric(
+        visual_metrics,
+        "face_visible_ratio",
+        1.0,
+    )
+    if face_visible < 0.25:
+        # The frame never showed a face (ceiling / wall / lens covered): every
+        # gaze or gesture number would be meaningless, so emit one clear prompt.
+        return [
+            build_rule_ois_item(
+                diagnosis_id=f"diag-{1000 + 1:04d}",
+                dimension="content",
+                sub_skill="skill-visual-face",
+                time_range=time_range,
+                observation=(
+                    f"{prefix}在 {duration_label}内，只有 {_pct(face_visible)} 的时间在画面里看到人脸，"
+                    "其余时间镜头没有拍到你的正脸。"
+                ),
+                impact="镜头没有拍到正脸时，眼神、表情和手势都无法判断，这一遍的镜头表现不计入评价。",
+                suggestion=(
+                    "请正视摄像头：把手机放在与眼睛齐平的位置，开始录音后先看镜头 2 秒再开始读，"
+                    "读的过程中每句抬头看镜头 1 次。"
+                ),
+                evidence_ref="frame-ref-0001",
+                severity="high",
+                scaffold_level_required="L1",
+                fallback_original_text="镜头没有拍到正脸",
+                fallback_replacement_text="把手机放到与眼睛齐平的位置",
+                fallback_pass_criterion="开始录音后先看镜头 2 秒再读",
+            )
+        ]
+
     eye_contact = _metric(
         visual_metrics,
         "eye_contact_ratio",

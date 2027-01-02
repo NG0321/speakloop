@@ -1,0 +1,2444 @@
+{
+  "version": "v1",
+  "note": "本地演讲参考库：100 份原创训练段落与声学指标画像，用于本机评测与润色对照，不含任何受版权保护的原文。",
+  "entries": [
+    {
+      "id": "corpus-0001",
+      "title": "一个问题开场",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 2,
+      "devices": [
+        "rhetorical_question"
+      ],
+      "word_count": 26,
+      "text": "Good morning, everyone. Before I begin, let me ask you one question: when was the last time you changed your mind because of a single sentence?",
+      "metrics": {
+        "target_wpm": 129,
+        "pitch_range_st": 6.93,
+        "pitch_std_st": 2.11,
+        "stress_contrast_db": 7.5,
+        "energy_range_db": 16.0,
+        "mean_phrase_sec": 1.96,
+        "pause_rate_per_min": 6.71,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "句首发问后留半拍再接回答",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0002",
+      "title": "站上台的想象",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 2,
+      "devices": [
+        "imagination"
+      ],
+      "word_count": 27,
+      "text": "Imagine standing at the front of this room, holding one idea that could change how we work tomorrow. That is exactly where I want to start today.",
+      "metrics": {
+        "target_wpm": 145,
+        "pitch_range_st": 8.48,
+        "pitch_std_st": 2.53,
+        "stress_contrast_db": 9.32,
+        "energy_range_db": 19.63,
+        "mean_phrase_sec": 2.53,
+        "pause_rate_per_min": 9.31,
+        "end_rise_ratio": 0.22
+      },
+      "delivery_hint": "把听众带进具体画面，语速放慢",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0003",
+      "title": "三个数字",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 3,
+      "devices": [
+        "triple",
+        "numbers"
+      ],
+      "word_count": 25,
+      "text": "Three numbers changed my mind this year: forty hours, twelve strangers, and one honest conversation. Let me explain why they matter to all of us.",
+      "metrics": {
+        "target_wpm": 136,
+        "pitch_range_st": 7.61,
+        "pitch_std_st": 2.3,
+        "stress_contrast_db": 8.3,
+        "energy_range_db": 17.59,
+        "mean_phrase_sec": 2.21,
+        "pause_rate_per_min": 7.85,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "三项并列逐项抬高或放慢，最后一项最重",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0004",
+      "title": "反常识开场",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 3,
+      "devices": [
+        "contrast"
+      ],
+      "word_count": 23,
+      "text": "Most people think confidence comes before the speech. I have learned it works the other way around: the first sentence creates the confidence.",
+      "metrics": {
+        "target_wpm": 152,
+        "pitch_range_st": 9.17,
+        "pitch_std_st": 2.71,
+        "stress_contrast_db": 10.11,
+        "energy_range_db": 21.23,
+        "mean_phrase_sec": 2.78,
+        "pause_rate_per_min": 10.45,
+        "end_rise_ratio": 0.27
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0005",
+      "title": "假设提问",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 2,
+      "devices": [
+        "rhetorical_question"
+      ],
+      "word_count": 22,
+      "text": "What if the secret to a memorable talk is not a loud voice, but one clear promise in the first ten seconds?",
+      "metrics": {
+        "target_wpm": 141,
+        "pitch_range_st": 8.12,
+        "pitch_std_st": 2.43,
+        "stress_contrast_db": 8.89,
+        "energy_range_db": 18.77,
+        "mean_phrase_sec": 2.39,
+        "pause_rate_per_min": 8.69,
+        "end_rise_ratio": 0.18
+      },
+      "delivery_hint": "句首发问后留半拍再接回答",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0006",
+      "title": "七秒故事",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 3,
+      "devices": [
+        "story_hook"
+      ],
+      "word_count": 27,
+      "text": "Last spring, I watched a room full of students lean forward when a speaker said only seven words. Here is what she said, and why it worked.",
+      "metrics": {
+        "target_wpm": 132,
+        "pitch_range_st": 7.24,
+        "pitch_std_st": 2.2,
+        "stress_contrast_db": 7.87,
+        "energy_range_db": 16.74,
+        "mean_phrase_sec": 2.07,
+        "pause_rate_per_min": 7.24,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "故事开头用平缓叙述，转折处提速",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0007",
+      "title": "一个小习惯",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 1,
+      "devices": [
+        "promise"
+      ],
+      "word_count": 21,
+      "text": "Thank you for being here. Today I want to share one small habit that turned my messy mornings into focused afternoons.",
+      "metrics": {
+        "target_wpm": 146,
+        "pitch_range_st": 8.62,
+        "pitch_std_st": 2.57,
+        "stress_contrast_db": 9.48,
+        "energy_range_db": 19.95,
+        "mean_phrase_sec": 2.58,
+        "pause_rate_per_min": 9.54,
+        "end_rise_ratio": 0.23
+      },
+      "delivery_hint": "承诺句落在重读词上，收尾下落",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0008",
+      "title": "说出共同的缺口",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 3,
+      "devices": [
+        "naming_the_gap"
+      ],
+      "word_count": 25,
+      "text": "Every great speech begins with a gap: something the audience feels but has not yet said out loud. Today I want to name that gap.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 7.84,
+        "pitch_std_st": 2.36,
+        "stress_contrast_db": 8.56,
+        "energy_range_db": 18.13,
+        "mean_phrase_sec": 2.29,
+        "pause_rate_per_min": 8.23,
+        "end_rise_ratio": 0.16
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0009",
+      "title": "画面回想",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 2,
+      "devices": [
+        "imagination"
+      ],
+      "word_count": 28,
+      "text": "Close your eyes for a second and picture the moment you finally understood a difficult idea. That moment is what we are chasing in the next five minutes.",
+      "metrics": {
+        "target_wpm": 128,
+        "pitch_range_st": 6.79,
+        "pitch_std_st": 2.08,
+        "stress_contrast_db": 7.33,
+        "energy_range_db": 15.67,
+        "mean_phrase_sec": 1.91,
+        "pause_rate_per_min": 6.48,
+        "end_rise_ratio": 0.07
+      },
+      "delivery_hint": "把听众带进具体画面，语速放慢",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0010",
+      "title": "不先介绍自己",
+      "style": "opening",
+      "style_label": "开场",
+      "level": 2,
+      "devices": [
+        "rhetorical_question"
+      ],
+      "word_count": 26,
+      "text": "Hello, everyone. I am not going to start with my name. I am going to start with a question you have probably asked yourself this week.",
+      "metrics": {
+        "target_wpm": 143,
+        "pitch_range_st": 8.34,
+        "pitch_std_st": 2.49,
+        "stress_contrast_db": 9.15,
+        "energy_range_db": 19.3,
+        "mean_phrase_sec": 2.48,
+        "pause_rate_per_min": 9.07,
+        "end_rise_ratio": 0.2
+      },
+      "delivery_hint": "句首发问后留半拍再接回答",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0011",
+      "title": "把说话当作写作文来教",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 3,
+      "devices": [
+        "claim",
+        "reason"
+      ],
+      "word_count": 31,
+      "text": "Schools should teach speaking the way they teach writing: early, often, and with honest feedback. If students can defend an idea in class, they can defend it in a job interview.",
+      "metrics": {
+        "target_wpm": 140,
+        "pitch_range_st": 7.6,
+        "pitch_std_st": 2.26,
+        "stress_contrast_db": 8.69,
+        "energy_range_db": 17.38,
+        "mean_phrase_sec": 2.01,
+        "pause_rate_per_min": 6.86,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0012",
+      "title": "短会才有决定",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 3,
+      "devices": [
+        "contrast",
+        "numbers"
+      ],
+      "word_count": 32,
+      "text": "We do not need more meetings; we need shorter ones with clear decisions. A fifteen-minute agenda that ends with three owners saves more time than a two-hour discussion without one.",
+      "metrics": {
+        "target_wpm": 156,
+        "pitch_range_st": 9.42,
+        "pitch_std_st": 2.72,
+        "stress_contrast_db": 10.77,
+        "energy_range_db": 21.53,
+        "mean_phrase_sec": 2.63,
+        "pause_rate_per_min": 9.46,
+        "end_rise_ratio": 0.21
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0013",
+      "title": "图书馆不是博物馆",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 3,
+      "devices": [
+        "metaphor",
+        "claim"
+      ],
+      "word_count": 26,
+      "text": "Public libraries are not quiet museums of old books. They are the last free classroom in every neighborhood, and closing them saves money only on paper.",
+      "metrics": {
+        "target_wpm": 146,
+        "pitch_range_st": 8.3,
+        "pitch_std_st": 2.43,
+        "stress_contrast_db": 9.48,
+        "energy_range_db": 18.97,
+        "mean_phrase_sec": 2.24,
+        "pause_rate_per_min": 7.85,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0014",
+      "title": "街道先给行人",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 2,
+      "devices": [
+        "claim",
+        "reason"
+      ],
+      "word_count": 27,
+      "text": "If we want healthier cities, we should design streets for people first and cars second. Wider sidewalks cost less than new highways and bring neighbors back outside.",
+      "metrics": {
+        "target_wpm": 161,
+        "pitch_range_st": 10.01,
+        "pitch_std_st": 2.87,
+        "stress_contrast_db": 11.44,
+        "energy_range_db": 22.88,
+        "mean_phrase_sec": 2.83,
+        "pause_rate_per_min": 10.3,
+        "end_rise_ratio": 0.25
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0015",
+      "title": "先开口才会准备好",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 2,
+      "devices": [
+        "imperative",
+        "contrast"
+      ],
+      "word_count": 20,
+      "text": "Please do not wait until you feel ready to speak. Readiness follows practice; courage follows the first few awkward sentences.",
+      "metrics": {
+        "target_wpm": 151,
+        "pitch_range_st": 8.89,
+        "pitch_std_st": 2.59,
+        "stress_contrast_db": 10.16,
+        "energy_range_db": 20.31,
+        "mean_phrase_sec": 2.45,
+        "pause_rate_per_min": 8.69,
+        "end_rise_ratio": 0.17
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0016",
+      "title": "好团队允许分歧",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 3,
+      "devices": [
+        "definition"
+      ],
+      "word_count": 24,
+      "text": "A good team does not avoid disagreement. It makes disagreement safe, names the real problem, and writes down the decision before the meeting ends.",
+      "metrics": {
+        "target_wpm": 142,
+        "pitch_range_st": 7.87,
+        "pitch_std_st": 2.32,
+        "stress_contrast_db": 8.99,
+        "energy_range_db": 17.99,
+        "mean_phrase_sec": 2.1,
+        "pause_rate_per_min": 7.24,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0017",
+      "title": "用能做什么衡量学习",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 3,
+      "devices": [
+        "claim"
+      ],
+      "word_count": 28,
+      "text": "We should measure learning by what students can do with an idea, not by how fast they copy a slide. Understanding shows up in questions, not just answers.",
+      "metrics": {
+        "target_wpm": 158,
+        "pitch_range_st": 9.69,
+        "pitch_std_st": 2.79,
+        "stress_contrast_db": 11.07,
+        "energy_range_db": 22.14,
+        "mean_phrase_sec": 2.72,
+        "pause_rate_per_min": 9.84,
+        "end_rise_ratio": 0.23
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0018",
+      "title": "买得少也可以过得好",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 2,
+      "devices": [
+        "examples"
+      ],
+      "word_count": 28,
+      "text": "Buying less is not a sacrifice when you choose things you actually use every day. One good coat outlasts five cheap ones and costs the planet far less.",
+      "metrics": {
+        "target_wpm": 148,
+        "pitch_range_st": 8.46,
+        "pitch_std_st": 2.47,
+        "stress_contrast_db": 9.67,
+        "energy_range_db": 19.33,
+        "mean_phrase_sec": 2.3,
+        "pause_rate_per_min": 8.08,
+        "end_rise_ratio": 0.15
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0019",
+      "title": "不问职业问问题",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 2,
+      "devices": [
+        "reframe"
+      ],
+      "word_count": 31,
+      "text": "Let us stop asking young people what they want to be. Let us ask what problem they want to work on, and then help them build the skills to solve it.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 7.33,
+        "pitch_std_st": 2.19,
+        "stress_contrast_db": 8.38,
+        "energy_range_db": 16.76,
+        "mean_phrase_sec": 1.91,
+        "pause_rate_per_min": 6.48,
+        "end_rise_ratio": 0.07
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0020",
+      "title": "口音不是障碍",
+      "style": "persuasive",
+      "style_label": "说服",
+      "level": 2,
+      "devices": [
+        "three_points"
+      ],
+      "word_count": 23,
+      "text": "You do not need a perfect accent to be understood. You need clear stress, steady pace, and the patience to finish your thought.",
+      "metrics": {
+        "target_wpm": 153,
+        "pitch_range_st": 9.15,
+        "pitch_std_st": 2.65,
+        "stress_contrast_db": 10.46,
+        "energy_range_db": 20.92,
+        "mean_phrase_sec": 2.54,
+        "pause_rate_per_min": 9.07,
+        "end_rise_ratio": 0.19
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0021",
+      "title": "上台前三个热身动作",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 1,
+      "devices": [
+        "three_steps"
+      ],
+      "word_count": 26,
+      "text": "There are three simple ways to calm your voice before a talk: breathe out slowly, hum for ten seconds, and read your first sentence aloud twice.",
+      "metrics": {
+        "target_wpm": 123,
+        "pitch_range_st": 5.84,
+        "pitch_std_st": 1.88,
+        "stress_contrast_db": 6.89,
+        "energy_range_db": 14.67,
+        "mean_phrase_sec": 2.33,
+        "pause_rate_per_min": 5.45,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0022",
+      "title": "演讲的三段结构",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 1,
+      "devices": [
+        "three_parts"
+      ],
+      "word_count": 25,
+      "text": "A speech usually has three parts: a hook that earns attention, a body that gives evidence, and a closing that asks for one clear action.",
+      "metrics": {
+        "target_wpm": 139,
+        "pitch_range_st": 7.39,
+        "pitch_std_st": 2.24,
+        "stress_contrast_db": 8.71,
+        "energy_range_db": 17.79,
+        "mean_phrase_sec": 2.96,
+        "pause_rate_per_min": 7.53,
+        "end_rise_ratio": 0.13
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0023",
+      "title": "停顿为什么有用",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 2,
+      "devices": [
+        "cause_effect"
+      ],
+      "word_count": 23,
+      "text": "When you pause, listeners use that moment to catch up. A half-second pause after an important number makes it easier to remember.",
+      "metrics": {
+        "target_wpm": 130,
+        "pitch_range_st": 6.52,
+        "pitch_std_st": 2.04,
+        "stress_contrast_db": 7.69,
+        "energy_range_db": 16.04,
+        "mean_phrase_sec": 2.61,
+        "pause_rate_per_min": 6.36,
+        "end_rise_ratio": 0.07
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0024",
+      "title": "英语里的句子重音",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 3,
+      "devices": [
+        "example"
+      ],
+      "word_count": 24,
+      "text": "Stress is the music of English. In the sentence 'I never said she stole my money', moving the stress changes who the speaker means.",
+      "metrics": {
+        "target_wpm": 147,
+        "pitch_range_st": 8.17,
+        "pitch_std_st": 2.42,
+        "stress_contrast_db": 9.61,
+        "energy_range_db": 19.34,
+        "mean_phrase_sec": 3.27,
+        "pause_rate_per_min": 8.56,
+        "end_rise_ratio": 0.18
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0025",
+      "title": "结尾先写",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 2,
+      "devices": [
+        "tip"
+      ],
+      "word_count": 17,
+      "text": "The average listener remembers the last sentence best, so write your ending before you write your introduction.",
+      "metrics": {
+        "target_wpm": 136,
+        "pitch_range_st": 7.12,
+        "pitch_std_st": 2.18,
+        "stress_contrast_db": 8.39,
+        "energy_range_db": 17.23,
+        "mean_phrase_sec": 2.85,
+        "pause_rate_per_min": 7.16,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0026",
+      "title": "站姿与呼吸",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 1,
+      "devices": [
+        "tip"
+      ],
+      "word_count": 22,
+      "text": "Standing with both feet flat and shoulders relaxed gives your voice more room to breathe than locking your knees or leaning forward.",
+      "metrics": {
+        "target_wpm": 126,
+        "pitch_range_st": 6.06,
+        "pitch_std_st": 1.93,
+        "stress_contrast_db": 7.16,
+        "energy_range_db": 15.13,
+        "mean_phrase_sec": 2.43,
+        "pause_rate_per_min": 5.75,
+        "end_rise_ratio": 0.04
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0027",
+      "title": "短句更有力",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 2,
+      "devices": [
+        "rule_of_thumb"
+      ],
+      "word_count": 28,
+      "text": "A short sentence lands harder than a long one. When a sentence passes twenty words, your listener starts saving attention for the end instead of following every idea.",
+      "metrics": {
+        "target_wpm": 142,
+        "pitch_range_st": 7.71,
+        "pitch_std_st": 2.32,
+        "stress_contrast_db": 9.08,
+        "energy_range_db": 18.42,
+        "mean_phrase_sec": 3.08,
+        "pause_rate_per_min": 7.95,
+        "end_rise_ratio": 0.15
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0028",
+      "title": "口头禅是哪来的",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 3,
+      "devices": [
+        "cause_effect"
+      ],
+      "word_count": 28,
+      "text": "Filler words appear when the brain searches for the next word and the mouth keeps moving. Replacing 'um' with a quiet pause sounds more confident and costs nothing.",
+      "metrics": {
+        "target_wpm": 133,
+        "pitch_range_st": 6.84,
+        "pitch_std_st": 2.11,
+        "stress_contrast_db": 8.06,
+        "energy_range_db": 16.68,
+        "mean_phrase_sec": 2.74,
+        "pause_rate_per_min": 6.79,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0029",
+      "title": "重复句式造节奏",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 3,
+      "devices": [
+        "parallelism"
+      ],
+      "word_count": 21,
+      "text": "Repeating a phrase at the start of several sentences builds rhythm. Listeners can predict the pattern, and prediction keeps them awake.",
+      "metrics": {
+        "target_wpm": 124,
+        "pitch_range_st": 5.88,
+        "pitch_std_st": 1.89,
+        "stress_contrast_db": 6.94,
+        "energy_range_db": 14.75,
+        "mean_phrase_sec": 2.35,
+        "pause_rate_per_min": 5.5,
+        "end_rise_ratio": 0.03
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0030",
+      "title": "面试前的三个故事",
+      "style": "informative",
+      "style_label": "说明",
+      "level": 2,
+      "devices": [
+        "three_steps"
+      ],
+      "word_count": 23,
+      "text": "Before an interview, write three stories with a beginning, a problem, and a result. Each story should take about ninety seconds to tell.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 7.34,
+        "pitch_std_st": 2.23,
+        "stress_contrast_db": 8.65,
+        "energy_range_db": 17.69,
+        "mean_phrase_sec": 2.94,
+        "pause_rate_per_min": 7.46,
+        "end_rise_ratio": 0.12
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0031",
+      "title": "八年级第一次演讲",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "first_person",
+        "detail"
+      ],
+      "word_count": 30,
+      "text": "I remember my first presentation in eighth grade. My hands shook, I read every word, and the class clapped politely; still, I walked home with a strange sense of pride.",
+      "metrics": {
+        "target_wpm": 124,
+        "pitch_range_st": 7.57,
+        "pitch_std_st": 2.34,
+        "stress_contrast_db": 8.07,
+        "energy_range_db": 16.14,
+        "mean_phrase_sec": 1.77,
+        "pause_rate_per_min": 7.85,
+        "end_rise_ratio": 0.12
+      },
+      "delivery_hint": "细节词重读，避免整句一样响",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0032",
+      "title": "爷爷的录音",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "first_person",
+        "emotion"
+      ],
+      "word_count": 27,
+      "text": "Last winter, my grandfather recorded his own voice reading family stories for us. When he passed away, that recording became the most valuable thing he left behind.",
+      "metrics": {
+        "target_wpm": 140,
+        "pitch_range_st": 9.65,
+        "pitch_std_st": 2.86,
+        "stress_contrast_db": 10.15,
+        "energy_range_db": 20.29,
+        "mean_phrase_sec": 2.39,
+        "pause_rate_per_min": 10.97,
+        "end_rise_ratio": 0.26
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0033",
+      "title": "错过的那班车",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "first_person",
+        "turn"
+      ],
+      "word_count": 31,
+      "text": "When I traveled alone for the first time, I missed my train because I was afraid to ask a question. A stranger noticed, ran to the platform, and waved me through.",
+      "metrics": {
+        "target_wpm": 130,
+        "pitch_range_st": 8.36,
+        "pitch_std_st": 2.54,
+        "stress_contrast_db": 8.86,
+        "energy_range_db": 17.73,
+        "mean_phrase_sec": 2.01,
+        "pause_rate_per_min": 9.04,
+        "end_rise_ratio": 0.17
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0034",
+      "title": "勇敢是什么意思",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 1,
+      "devices": [
+        "dialogue",
+        "turn"
+      ],
+      "word_count": 26,
+      "text": "One afternoon, my little sister asked what 'brave' meant. The next morning, she walked into a new classroom by herself and sat in the front row.",
+      "metrics": {
+        "target_wpm": 145,
+        "pitch_range_st": 10.32,
+        "pitch_std_st": 3.03,
+        "stress_contrast_db": 10.82,
+        "energy_range_db": 21.64,
+        "mean_phrase_sec": 2.6,
+        "pause_rate_per_min": 11.98,
+        "end_rise_ratio": 0.3
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0035",
+      "title": "指路的小店老板",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "dialogue"
+      ],
+      "word_count": 26,
+      "text": "I still remember the shopkeeper who gave me directions for my first job interview. She said, 'Slow down, dear. The job is not worth running for.'",
+      "metrics": {
+        "target_wpm": 136,
+        "pitch_range_st": 9.16,
+        "pitch_std_st": 2.74,
+        "stress_contrast_db": 9.66,
+        "energy_range_db": 19.31,
+        "mean_phrase_sec": 2.25,
+        "pause_rate_per_min": 10.23,
+        "end_rise_ratio": 0.23
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0036",
+      "title": "忘了第二句歌词",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "first_person",
+        "turn"
+      ],
+      "word_count": 32,
+      "text": "We had practiced the song hundreds of times, yet on stage the lights made me forget the second line. My teammates kept singing, and I found my way back to the melody.",
+      "metrics": {
+        "target_wpm": 126,
+        "pitch_range_st": 7.87,
+        "pitch_std_st": 2.42,
+        "stress_contrast_db": 8.37,
+        "energy_range_db": 16.75,
+        "mean_phrase_sec": 1.86,
+        "pause_rate_per_min": 8.31,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0037",
+      "title": "番茄里的错误",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 3,
+      "devices": [
+        "metaphor"
+      ],
+      "word_count": 33,
+      "text": "My father used to say that a good tomato needs sunlight, patience, and one honest mistake each season. The first two were easy for me; the third one taught me how to wait.",
+      "metrics": {
+        "target_wpm": 143,
+        "pitch_range_st": 10.07,
+        "pitch_std_st": 2.97,
+        "stress_contrast_db": 10.57,
+        "energy_range_db": 21.14,
+        "mean_phrase_sec": 2.52,
+        "pause_rate_per_min": 11.6,
+        "end_rise_ratio": 0.29
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0038",
+      "title": "两句话的改变",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "turn",
+        "numbers"
+      ],
+      "word_count": 30,
+      "text": "A student once came back a year after our workshop to tell me she had spoken up in a meeting. It was two sentences long, and it changed her job.",
+      "metrics": {
+        "target_wpm": 132,
+        "pitch_range_st": 8.67,
+        "pitch_std_st": 2.62,
+        "stress_contrast_db": 9.17,
+        "energy_range_db": 18.33,
+        "mean_phrase_sec": 2.1,
+        "pause_rate_per_min": 9.5,
+        "end_rise_ratio": 0.19
+      },
+      "delivery_hint": "数字前后各留一小段停顿",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0039",
+      "title": "雨里的橘子",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "scene",
+        "turn"
+      ],
+      "word_count": 29,
+      "text": "The bus broke down in the rain, and nobody spoke until a woman opened a bag of oranges and passed them around. Within ten minutes, strangers were telling jokes.",
+      "metrics": {
+        "target_wpm": 123,
+        "pitch_range_st": 7.38,
+        "pitch_std_st": 2.3,
+        "stress_contrast_db": 7.88,
+        "energy_range_db": 15.76,
+        "mean_phrase_sec": 1.71,
+        "pause_rate_per_min": 7.57,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0040",
+      "title": "写给未来的信",
+      "style": "story",
+      "style_label": "叙事",
+      "level": 2,
+      "devices": [
+        "first_person",
+        "reflection"
+      ],
+      "word_count": 26,
+      "text": "I started writing letters to my future self at sixteen. Reading one at twenty-two was awkward, honest, and the kindest advice I have ever received.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 9.46,
+        "pitch_std_st": 2.81,
+        "stress_contrast_db": 9.96,
+        "energy_range_db": 19.92,
+        "mean_phrase_sec": 2.34,
+        "pause_rate_per_min": 10.69,
+        "end_rise_ratio": 0.25
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0041",
+      "title": "谢谢留下来答疑的老师",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "gratitude"
+      ],
+      "word_count": 28,
+      "text": "Thank you to every teacher who stayed after class to answer one more question. You did not just explain grammar; you showed us that our ideas deserve time.",
+      "metrics": {
+        "target_wpm": 109,
+        "pitch_range_st": 5.43,
+        "pitch_std_st": 1.8,
+        "stress_contrast_db": 6.5,
+        "energy_range_db": 13.85,
+        "mean_phrase_sec": 2.4,
+        "pause_rate_per_min": 5.57,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0042",
+      "title": "毕业班致谢家长",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "gratitude",
+        "triple"
+      ],
+      "word_count": 28,
+      "text": "On behalf of the graduating class, I want to thank our families for the early mornings, the late rides, and the patience they offered without asking for credit.",
+      "metrics": {
+        "target_wpm": 125,
+        "pitch_range_st": 6.98,
+        "pitch_std_st": 2.16,
+        "stress_contrast_db": 8.32,
+        "energy_range_db": 16.97,
+        "mean_phrase_sec": 3.13,
+        "pause_rate_per_min": 7.65,
+        "end_rise_ratio": 0.1
+      },
+      "delivery_hint": "三项并列逐项抬高或放慢，最后一项最重",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0043",
+      "title": "今晚庆祝友谊",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "celebration"
+      ],
+      "word_count": 25,
+      "text": "Tonight we celebrate not the end of learning, but the friendships that carried us through deadlines, group projects, and the long walk to the library.",
+      "metrics": {
+        "target_wpm": 115,
+        "pitch_range_st": 6.02,
+        "pitch_std_st": 1.94,
+        "stress_contrast_db": 7.19,
+        "energy_range_db": 15.04,
+        "mean_phrase_sec": 2.68,
+        "pause_rate_per_min": 6.36,
+        "end_rise_ratio": 0.05
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0044",
+      "title": "奖项属于团队",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "credit"
+      ],
+      "word_count": 21,
+      "text": "This award belongs to the team who checked every number and the coach who told us to keep the opening simple.",
+      "metrics": {
+        "target_wpm": 131,
+        "pitch_range_st": 7.58,
+        "pitch_std_st": 2.3,
+        "stress_contrast_db": 9.01,
+        "energy_range_db": 18.16,
+        "mean_phrase_sec": 3.4,
+        "pause_rate_per_min": 8.44,
+        "end_rise_ratio": 0.13
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0045",
+      "title": "任期感言",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "reflection"
+      ],
+      "word_count": 25,
+      "text": "It has been an honor to serve the committee this year. We did not agree every time, and that disagreement made our final plan stronger.",
+      "metrics": {
+        "target_wpm": 121,
+        "pitch_range_st": 6.62,
+        "pitch_std_st": 2.08,
+        "stress_contrast_db": 7.89,
+        "energy_range_db": 16.23,
+        "mean_phrase_sec": 2.95,
+        "pause_rate_per_min": 7.16,
+        "end_rise_ratio": 0.08
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0046",
+      "title": "告别是一扇门",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 3,
+      "devices": [
+        "metaphor"
+      ],
+      "word_count": 29,
+      "text": "Farewell is a word with a door inside it. As we leave this school, I hope we carry the door with us and open it for the next class.",
+      "metrics": {
+        "target_wpm": 112,
+        "pitch_range_st": 5.74,
+        "pitch_std_st": 1.87,
+        "stress_contrast_db": 6.87,
+        "energy_range_db": 14.49,
+        "mean_phrase_sec": 2.55,
+        "pause_rate_per_min": 5.99,
+        "end_rise_ratio": 0.04
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0047",
+      "title": "欢迎新团队",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "welcome"
+      ],
+      "word_count": 22,
+      "text": "Congratulations to everyone in this room. Whatever brought you here tonight, remember who cheered for you when the audience was much smaller.",
+      "metrics": {
+        "target_wpm": 127,
+        "pitch_range_st": 7.21,
+        "pitch_std_st": 2.22,
+        "stress_contrast_db": 8.58,
+        "energy_range_db": 17.42,
+        "mean_phrase_sec": 3.23,
+        "pause_rate_per_min": 7.95,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0048",
+      "title": "被选中的原因",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "welcome"
+      ],
+      "word_count": 25,
+      "text": "Thank you for inviting me to welcome this new team. Each of you was chosen for what you bring, not for what you already know.",
+      "metrics": {
+        "target_wpm": 118,
+        "pitch_range_st": 6.25,
+        "pitch_std_st": 1.99,
+        "stress_contrast_db": 7.46,
+        "energy_range_db": 15.5,
+        "mean_phrase_sec": 2.78,
+        "pause_rate_per_min": 6.67,
+        "end_rise_ratio": 0.06
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0049",
+      "title": "用耐心衡量成长",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 3,
+      "devices": [
+        "contrast"
+      ],
+      "word_count": 26,
+      "text": "To our parents and teachers: thank you for measuring our growth with patience instead of speed, and our character with hope instead of a single grade.",
+      "metrics": {
+        "target_wpm": 109,
+        "pitch_range_st": 5.38,
+        "pitch_std_st": 1.79,
+        "stress_contrast_db": 6.44,
+        "energy_range_db": 13.75,
+        "mean_phrase_sec": 2.38,
+        "pause_rate_per_min": 5.5,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0050",
+      "title": "谢谢不在节目单上的人",
+      "style": "ceremony",
+      "style_label": "致辞",
+      "level": 2,
+      "devices": [
+        "gratitude"
+      ],
+      "word_count": 30,
+      "text": "Before we light the final candle, thank the staff who kept this building safe and warm. Their work is rarely on the program, but it is the reason tonight exists.",
+      "metrics": {
+        "target_wpm": 123,
+        "pitch_range_st": 6.84,
+        "pitch_std_st": 2.13,
+        "stress_contrast_db": 8.15,
+        "energy_range_db": 16.69,
+        "mean_phrase_sec": 3.06,
+        "pause_rate_per_min": 7.46,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0051",
+      "title": "短期朗读训练与停顿",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "data",
+        "method"
+      ],
+      "word_count": 30,
+      "text": "Our study asked whether short speaking drills change how learners pause. Over six weeks, the group that practiced with clear pause markers paused less often and kept its pace steadier.",
+      "metrics": {
+        "target_wpm": 121,
+        "pitch_range_st": 5.35,
+        "pitch_std_st": 1.74,
+        "stress_contrast_db": 6.61,
+        "energy_range_db": 14.21,
+        "mean_phrase_sec": 2.68,
+        "pause_rate_per_min": 5.61,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0052",
+      "title": "音高变化与听众记忆",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "data",
+        "caveat"
+      ],
+      "word_count": 29,
+      "text": "The data show a moderate link between pitch variety and listener recall, yet the effect fades when the speaker speed climbs past one hundred and seventy words per minute.",
+      "metrics": {
+        "target_wpm": 137,
+        "pitch_range_st": 6.75,
+        "pitch_std_st": 2.11,
+        "stress_contrast_db": 8.16,
+        "energy_range_db": 17.33,
+        "mean_phrase_sec": 3.41,
+        "pause_rate_per_min": 7.16,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0053",
+      "title": "从词汇量转向断句",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "framing",
+        "gap"
+      ],
+      "word_count": 19,
+      "text": "Previous studies focused on vocabulary size; this project looks at phrasing, the way speakers group words into meaningful units.",
+      "metrics": {
+        "target_wpm": 127,
+        "pitch_range_st": 5.88,
+        "pitch_std_st": 1.88,
+        "stress_contrast_db": 7.2,
+        "energy_range_db": 15.4,
+        "mean_phrase_sec": 2.96,
+        "pause_rate_per_min": 6.2,
+        "end_rise_ratio": 0.05
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0054",
+      "title": "三十名参与者的做法",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "method"
+      ],
+      "word_count": 32,
+      "text": "We selected thirty participants and recorded each of them at the start and the end of the course. The recordings were analyzed with automatic tools, and two judges checked the results independently.",
+      "metrics": {
+        "target_wpm": 143,
+        "pitch_range_st": 7.28,
+        "pitch_std_st": 2.24,
+        "stress_contrast_db": 8.76,
+        "energy_range_db": 18.52,
+        "mean_phrase_sec": 3.69,
+        "pause_rate_per_min": 7.76,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "方法和数据句放稳，关键数字重读",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0055",
+      "title": "样本量的局限",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "limitation"
+      ],
+      "word_count": 28,
+      "text": "One limitation of this experiment is the sample size. With ninety recordings, the findings describe this group well, but they should not be treated as a universal law.",
+      "metrics": {
+        "target_wpm": 133,
+        "pitch_range_st": 6.42,
+        "pitch_std_st": 2.02,
+        "stress_contrast_db": 7.8,
+        "energy_range_db": 16.59,
+        "mean_phrase_sec": 3.24,
+        "pause_rate_per_min": 6.8,
+        "end_rise_ratio": 0.07
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0056",
+      "title": "停顿比口音更容易学",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "finding"
+      ],
+      "word_count": 28,
+      "text": "The results suggest that a simple pause is easier to learn than a new accent. Adding one clear pause per idea gave listeners time to follow the argument.",
+      "metrics": {
+        "target_wpm": 123,
+        "pitch_range_st": 5.55,
+        "pitch_std_st": 1.79,
+        "stress_contrast_db": 6.83,
+        "energy_range_db": 14.67,
+        "mean_phrase_sec": 2.79,
+        "pause_rate_per_min": 5.83,
+        "end_rise_ratio": 0.03
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0057",
+      "title": "句尾下落的含义",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 3,
+      "devices": [
+        "example",
+        "finding"
+      ],
+      "word_count": 25,
+      "text": "When the speaker dropped the final pitch on a list item, listeners understood the list as complete; a rising ending made them expect another item.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 6.87,
+        "pitch_std_st": 2.14,
+        "stress_contrast_db": 8.3,
+        "energy_range_db": 17.6,
+        "mean_phrase_sec": 3.47,
+        "pause_rate_per_min": 7.3,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0058",
+      "title": "图表怎么读",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 3,
+      "devices": [
+        "chart"
+      ],
+      "word_count": 27,
+      "text": "The chart compares average sentence length across three school levels. The grey bars show the control group and the blue bars show the group with timed practice.",
+      "metrics": {
+        "target_wpm": 128,
+        "pitch_range_st": 6.01,
+        "pitch_std_st": 1.91,
+        "stress_contrast_db": 7.34,
+        "energy_range_db": 15.68,
+        "mean_phrase_sec": 3.03,
+        "pause_rate_per_min": 6.34,
+        "end_rise_ratio": 0.05
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0059",
+      "title": "每周三次短练习",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 3,
+      "devices": [
+        "recommendation"
+      ],
+      "word_count": 25,
+      "text": "Based on these findings, we recommend three short drills per week. Each drill should target one skill, so learners can hear their own progress clearly.",
+      "metrics": {
+        "target_wpm": 119,
+        "pitch_range_st": 5.14,
+        "pitch_std_st": 1.69,
+        "stress_contrast_db": 6.38,
+        "energy_range_db": 13.75,
+        "mean_phrase_sec": 2.58,
+        "pause_rate_per_min": 5.38,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0060",
+      "title": "最后的总结",
+      "style": "academic",
+      "style_label": "学术报告",
+      "level": 4,
+      "devices": [
+        "summary"
+      ],
+      "word_count": 21,
+      "text": "To summarize, the evidence is promising but early: measured pausing improved, while changes in pitch were smaller and varied between speakers.",
+      "metrics": {
+        "target_wpm": 135,
+        "pitch_range_st": 6.62,
+        "pitch_std_st": 2.07,
+        "stress_contrast_db": 8.02,
+        "energy_range_db": 17.05,
+        "mean_phrase_sec": 3.34,
+        "pause_rate_per_min": 7.02,
+        "end_rise_ratio": 0.08
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0061",
+      "title": "为什么应聘这个岗位",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "motivation"
+      ],
+      "word_count": 22,
+      "text": "I am applying for this position because it turns my favorite part of software work, listening to users, into a daily responsibility.",
+      "metrics": {
+        "target_wpm": 129,
+        "pitch_range_st": 5.93,
+        "pitch_std_st": 1.91,
+        "stress_contrast_db": 7.0,
+        "energy_range_db": 14.85,
+        "mean_phrase_sec": 1.97,
+        "pause_rate_per_min": 5.71,
+        "end_rise_ratio": 0.08
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0062",
+      "title": "用结果讲项目",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "star",
+        "numbers"
+      ],
+      "word_count": 28,
+      "text": "In my last project, I improved the checkout page by removing three steps. The team shipped the change in two weeks, and support tickets dropped by a third.",
+      "metrics": {
+        "target_wpm": 145,
+        "pitch_range_st": 7.48,
+        "pitch_std_st": 2.33,
+        "stress_contrast_db": 8.82,
+        "energy_range_db": 17.97,
+        "mean_phrase_sec": 2.59,
+        "pause_rate_per_min": 8.31,
+        "end_rise_ratio": 0.18
+      },
+      "delivery_hint": "数字前后各留一小段停顿",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0063",
+      "title": "把技术讲给非技术同事",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "strength"
+      ],
+      "word_count": 29,
+      "text": "My strongest skill is explaining technical limits to non-technical teammates. I do that by writing one clear sentence and checking that it means the same thing to everyone.",
+      "metrics": {
+        "target_wpm": 135,
+        "pitch_range_st": 6.52,
+        "pitch_std_st": 2.07,
+        "stress_contrast_db": 7.69,
+        "energy_range_db": 16.04,
+        "mean_phrase_sec": 2.21,
+        "pause_rate_per_min": 6.7,
+        "end_rise_ratio": 0.12
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0064",
+      "title": "延期时先做什么",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 3,
+      "devices": [
+        "behavioral"
+      ],
+      "word_count": 29,
+      "text": "When a deadline slips, my first step is to tell the people affected early, then list what will be finished, what will wait, and what I need in return.",
+      "metrics": {
+        "target_wpm": 152,
+        "pitch_range_st": 8.17,
+        "pitch_std_st": 2.51,
+        "stress_contrast_db": 9.61,
+        "energy_range_db": 19.34,
+        "mean_phrase_sec": 2.87,
+        "pause_rate_per_min": 9.45,
+        "end_rise_ratio": 0.23
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0065",
+      "title": "一次有分歧的评审",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 3,
+      "devices": [
+        "behavioral",
+        "conflict"
+      ],
+      "word_count": 30,
+      "text": "I once disagreed with a senior engineer about a design decision. I asked for five minutes to show the second option, and we chose it together after seeing the numbers.",
+      "metrics": {
+        "target_wpm": 142,
+        "pitch_range_st": 7.21,
+        "pitch_std_st": 2.26,
+        "stress_contrast_db": 8.49,
+        "energy_range_db": 17.41,
+        "mean_phrase_sec": 2.48,
+        "pause_rate_per_min": 7.84,
+        "end_rise_ratio": 0.16
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0066",
+      "title": "好队友让下一个任务更容易",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "definition"
+      ],
+      "word_count": 23,
+      "text": "A good teammate makes the next person's task easier. In practice, that means clear pull requests, short meeting notes, and honest questions early.",
+      "metrics": {
+        "target_wpm": 132,
+        "pitch_range_st": 6.15,
+        "pitch_std_st": 1.97,
+        "stress_contrast_db": 7.26,
+        "energy_range_db": 15.31,
+        "mean_phrase_sec": 2.06,
+        "pause_rate_per_min": 6.09,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0067",
+      "title": "两年自学数据分析",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "growth"
+      ],
+      "word_count": 27,
+      "text": "I have taught myself data analysis over the past two years. I started with small reports, asked for feedback, and now run weekly dashboards for our team.",
+      "metrics": {
+        "target_wpm": 147,
+        "pitch_range_st": 7.71,
+        "pitch_std_st": 2.39,
+        "stress_contrast_db": 9.08,
+        "energy_range_db": 18.42,
+        "mean_phrase_sec": 2.68,
+        "pause_rate_per_min": 8.69,
+        "end_rise_ratio": 0.2
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0068",
+      "title": "最难接受的反馈",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 3,
+      "devices": [
+        "reflection"
+      ],
+      "word_count": 32,
+      "text": "The hardest feedback I received was that my explanations relied on too much vocabulary my audience did not share. Since then I keep a short list of plain words beside my notes.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 6.84,
+        "pitch_std_st": 2.16,
+        "stress_contrast_db": 8.06,
+        "energy_range_db": 16.68,
+        "mean_phrase_sec": 2.34,
+        "pause_rate_per_min": 7.23,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0069",
+      "title": "为什么在意这份使命",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 3,
+      "devices": [
+        "motivation",
+        "values"
+      ],
+      "word_count": 29,
+      "text": "I care about this mission because education shaped my choices long before I knew what a career was. I would like to build tools that make that chance wider.",
+      "metrics": {
+        "target_wpm": 129,
+        "pitch_range_st": 5.88,
+        "pitch_std_st": 1.9,
+        "stress_contrast_db": 6.94,
+        "energy_range_db": 14.75,
+        "mean_phrase_sec": 1.95,
+        "pause_rate_per_min": 5.63,
+        "end_rise_ratio": 0.08
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0070",
+      "title": "第一周会做什么",
+      "style": "interview",
+      "style_label": "面试陈述",
+      "level": 2,
+      "devices": [
+        "closing"
+      ],
+      "word_count": 33,
+      "text": "Thank you for this conversation. If you ask me what I would do in the first month, my answer is: listen to three users, learn the codebase, and fix one small problem quickly.",
+      "metrics": {
+        "target_wpm": 143,
+        "pitch_range_st": 7.34,
+        "pitch_std_st": 2.29,
+        "stress_contrast_db": 8.65,
+        "energy_range_db": 17.69,
+        "mean_phrase_sec": 2.54,
+        "pause_rate_per_min": 8.07,
+        "end_rise_ratio": 0.17
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0071",
+      "title": "如果教室里没人举手",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "imagination",
+        "contrast"
+      ],
+      "word_count": 30,
+      "text": "Imagine a classroom where every student is afraid to raise a hand. Now imagine the same room after one honest question from a teacher. Everything changes with a single voice.",
+      "metrics": {
+        "target_wpm": 141,
+        "pitch_range_st": 8.69,
+        "pitch_std_st": 2.59,
+        "stress_contrast_db": 9.19,
+        "energy_range_db": 18.38,
+        "mean_phrase_sec": 1.61,
+        "pause_rate_per_min": 7.86,
+        "end_rise_ratio": 0.1
+      },
+      "delivery_hint": "把听众带进具体画面，语速放慢",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0072",
+      "title": "未来不是等来的",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "reframe",
+        "anaphora"
+      ],
+      "word_count": 26,
+      "text": "For many years, the word 'future' felt like something I had to wait for. Today I want to tell you why it is something we build.",
+      "metrics": {
+        "target_wpm": 159,
+        "pitch_range_st": 10.77,
+        "pitch_std_st": 3.16,
+        "stress_contrast_db": 11.27,
+        "energy_range_db": 22.53,
+        "mean_phrase_sec": 2.23,
+        "pause_rate_per_min": 10.46,
+        "end_rise_ratio": 0.23
+      },
+      "delivery_hint": "重复句头保持同一节奏，句尾略有变化",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0073",
+      "title": "三把木椅和一盏小灯",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "story_hook"
+      ],
+      "word_count": 21,
+      "text": "Three wooden chairs, one small lamp, and a notebook changed my life. Let me tell you what happened on that stage.",
+      "metrics": {
+        "target_wpm": 148,
+        "pitch_range_st": 9.48,
+        "pitch_std_st": 2.81,
+        "stress_contrast_db": 9.98,
+        "energy_range_db": 19.97,
+        "mean_phrase_sec": 1.84,
+        "pause_rate_per_min": 8.85,
+        "end_rise_ratio": 0.15
+      },
+      "delivery_hint": "故事开头用平缓叙述，转折处提速",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0074",
+      "title": "这一代人会捍卫什么",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 4,
+      "devices": [
+        "rhetorical_question",
+        "anaphora"
+      ],
+      "word_count": 29,
+      "text": "It is time to ask a harder question: what will our generation defend? Our generation is not waiting for permission to care; our generation is asking for the microphone.",
+      "metrics": {
+        "target_wpm": 167,
+        "pitch_range_st": 11.68,
+        "pitch_std_st": 3.41,
+        "stress_contrast_db": 12.18,
+        "energy_range_db": 24.36,
+        "mean_phrase_sec": 2.5,
+        "pause_rate_per_min": 11.6,
+        "end_rise_ratio": 0.28
+      },
+      "delivery_hint": "句首发问后留半拍再接回答",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0075",
+      "title": "老师问，谁想分享",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "scene",
+        "turn"
+      ],
+      "word_count": 28,
+      "text": "The teacher asked, 'Who wants to share?' The room went quiet. Then she waited. That silence, uncomfortable as it was, became the most important lesson of my year.",
+      "metrics": {
+        "target_wpm": 155,
+        "pitch_range_st": 10.28,
+        "pitch_std_st": 3.03,
+        "stress_contrast_db": 10.78,
+        "energy_range_db": 21.55,
+        "mean_phrase_sec": 2.08,
+        "pause_rate_per_min": 9.84,
+        "end_rise_ratio": 0.2
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0076",
+      "title": "说大话与先开口",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "contrast",
+        "imperative"
+      ],
+      "word_count": 31,
+      "text": "We are told to think big and keep quiet. I stand here to ask us all to do the opposite: speak first, and let your voice travel farther than your fear.",
+      "metrics": {
+        "target_wpm": 144,
+        "pitch_range_st": 8.99,
+        "pitch_std_st": 2.67,
+        "stress_contrast_db": 9.49,
+        "energy_range_db": 18.99,
+        "mean_phrase_sec": 1.7,
+        "pause_rate_per_min": 8.24,
+        "end_rise_ratio": 0.12
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0077",
+      "title": "从一个词开始",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 2,
+      "devices": [
+        "word_hook"
+      ],
+      "word_count": 25,
+      "text": "Let me begin with a small word: 'because'. It connects a dream with a reason, and a reason with a decision we can act on.",
+      "metrics": {
+        "target_wpm": 161,
+        "pitch_range_st": 10.95,
+        "pitch_std_st": 3.21,
+        "stress_contrast_db": 11.45,
+        "energy_range_db": 22.9,
+        "mean_phrase_sec": 2.28,
+        "pause_rate_per_min": 10.69,
+        "end_rise_ratio": 0.24
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0078",
+      "title": "把口号变成承诺",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 4,
+      "devices": [
+        "reframe",
+        "anaphora"
+      ],
+      "word_count": 34,
+      "text": "We have heard the phrase 'voice of a generation' so often that it sounds like a slogan. Tonight, let us make it a promise: we will speak for those who are still learning how.",
+      "metrics": {
+        "target_wpm": 152,
+        "pitch_range_st": 9.91,
+        "pitch_std_st": 2.92,
+        "stress_contrast_db": 10.41,
+        "energy_range_db": 20.81,
+        "mean_phrase_sec": 1.97,
+        "pause_rate_per_min": 9.38,
+        "end_rise_ratio": 0.17
+      },
+      "delivery_hint": "重复句头保持同一节奏，句尾略有变化",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0079",
+      "title": "记住这一件事",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "call_to_action"
+      ],
+      "word_count": 25,
+      "text": "If you remember one thing from my speech, remember this: progress is not a straight line, and our voices are the only compass we have.",
+      "metrics": {
+        "target_wpm": 139,
+        "pitch_range_st": 8.5,
+        "pitch_std_st": 2.54,
+        "stress_contrast_db": 9.0,
+        "energy_range_db": 18.0,
+        "mean_phrase_sec": 1.55,
+        "pause_rate_per_min": 7.63,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "行动句放慢，句尾落稳",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0080",
+      "title": "十一岁的我以为",
+      "style": "contest",
+      "style_label": "比赛演讲",
+      "level": 3,
+      "devices": [
+        "contrast",
+        "reflection"
+      ],
+      "word_count": 31,
+      "text": "When I was eleven, I thought speaking in public meant never making a mistake. Tonight, I stand here knowing it means giving the next sentence every bit of hope you have.",
+      "metrics": {
+        "target_wpm": 158,
+        "pitch_range_st": 10.58,
+        "pitch_std_st": 3.11,
+        "stress_contrast_db": 11.08,
+        "energy_range_db": 22.16,
+        "mean_phrase_sec": 2.17,
+        "pause_rate_per_min": 10.22,
+        "end_rise_ratio": 0.21
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0081",
+      "title": "带一个小习惯离开",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "call_to_action"
+      ],
+      "word_count": 30,
+      "text": "So here is my one request before you leave: pick one small habit from today and try it this week. One habit repeated is how a voice becomes a message.",
+      "metrics": {
+        "target_wpm": 114,
+        "pitch_range_st": 6.0,
+        "pitch_std_st": 1.91,
+        "stress_contrast_db": 7.0,
+        "energy_range_db": 14.85,
+        "mean_phrase_sec": 2.17,
+        "pause_rate_per_min": 6.71,
+        "end_rise_ratio": 0.02
+      },
+      "delivery_hint": "行动句放慢，句尾落稳",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0082",
+      "title": "恐惧不会消失",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 3,
+      "devices": [
+        "reframe"
+      ],
+      "word_count": 25,
+      "text": "In the end, the fear of speaking does not disappear. It becomes quieter than the reason you stand up, and that is enough to begin.",
+      "metrics": {
+        "target_wpm": 131,
+        "pitch_range_st": 7.92,
+        "pitch_std_st": 2.35,
+        "stress_contrast_db": 8.92,
+        "energy_range_db": 18.15,
+        "mean_phrase_sec": 2.83,
+        "pause_rate_per_min": 9.46,
+        "end_rise_ratio": 0.1
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0083",
+      "title": "钩子、证据和停顿",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "recap"
+      ],
+      "word_count": 21,
+      "text": "Thank you for listening. Remember the hook, the evidence, and the pause, and how you speak will follow how you prepare.",
+      "metrics": {
+        "target_wpm": 120,
+        "pitch_range_st": 6.69,
+        "pitch_std_st": 2.07,
+        "stress_contrast_db": 7.69,
+        "energy_range_db": 16.04,
+        "mean_phrase_sec": 2.41,
+        "pause_rate_per_min": 7.7,
+        "end_rise_ratio": 0.05
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0084",
+      "title": "不要追求完美",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "imperative"
+      ],
+      "word_count": 25,
+      "text": "Next time you face a room, do not aim for perfection. Aim for one clear idea, one slow breath, and one sentence you truly believe.",
+      "metrics": {
+        "target_wpm": 136,
+        "pitch_range_st": 8.51,
+        "pitch_std_st": 2.49,
+        "stress_contrast_db": 9.51,
+        "energy_range_db": 19.16,
+        "mean_phrase_sec": 3.03,
+        "pause_rate_per_min": 10.3,
+        "end_rise_ratio": 0.13
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0085",
+      "title": "从问题到选择",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 3,
+      "devices": [
+        "callback"
+      ],
+      "word_count": 25,
+      "text": "We started with a question, and we end with a choice: keep quiet about what matters, or speak with the time we have been given.",
+      "metrics": {
+        "target_wpm": 127,
+        "pitch_range_st": 7.49,
+        "pitch_std_st": 2.26,
+        "stress_contrast_db": 8.49,
+        "energy_range_db": 17.41,
+        "mean_phrase_sec": 2.68,
+        "pause_rate_per_min": 8.84,
+        "end_rise_ratio": 0.09
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0086",
+      "title": "停顿、呼吸、开始",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 3,
+      "devices": [
+        "tricolon"
+      ],
+      "word_count": 26,
+      "text": "As the lights come up, I leave you with three words: pause, breathe, begin. They have carried me through every stage, and they will carry you.",
+      "metrics": {
+        "target_wpm": 117,
+        "pitch_range_st": 6.37,
+        "pitch_std_st": 2.0,
+        "stress_contrast_db": 7.37,
+        "energy_range_db": 15.49,
+        "mean_phrase_sec": 2.3,
+        "pause_rate_per_min": 7.24,
+        "end_rise_ratio": 0.04
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0087",
+      "title": "把它变成动作",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "call_to_action"
+      ],
+      "word_count": 27,
+      "text": "If this talk stays with you, let it stay as an action rather than a feeling. Close one app, open one page, and write the next sentence.",
+      "metrics": {
+        "target_wpm": 132,
+        "pitch_range_st": 8.08,
+        "pitch_std_st": 2.39,
+        "stress_contrast_db": 9.08,
+        "energy_range_db": 18.42,
+        "mean_phrase_sec": 2.88,
+        "pause_rate_per_min": 9.69,
+        "end_rise_ratio": 0.11
+      },
+      "delivery_hint": "行动句放慢，句尾落稳",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0088",
+      "title": "谢谢怀疑与相信的人",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "gratitude",
+        "contrast"
+      ],
+      "word_count": 25,
+      "text": "Thank you to everyone who doubted us: you made us keep practicing. And thank you to everyone who believed: we did this because of you.",
+      "metrics": {
+        "target_wpm": 122,
+        "pitch_range_st": 6.96,
+        "pitch_std_st": 2.13,
+        "stress_contrast_db": 7.96,
+        "energy_range_db": 16.5,
+        "mean_phrase_sec": 2.5,
+        "pause_rate_per_min": 8.08,
+        "end_rise_ratio": 0.06
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0089",
+      "title": "散场之后继续",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 2,
+      "devices": [
+        "call_to_action"
+      ],
+      "word_count": 24,
+      "text": "Every speech ends, but the conversation does not have to. Ask someone about their idea today, and the room keeps growing after the applause.",
+      "metrics": {
+        "target_wpm": 113,
+        "pitch_range_st": 5.83,
+        "pitch_std_st": 1.88,
+        "stress_contrast_db": 6.83,
+        "energy_range_db": 14.57,
+        "mean_phrase_sec": 2.11,
+        "pause_rate_per_min": 6.48,
+        "end_rise_ratio": 0.01
+      },
+      "delivery_hint": "行动句放慢，句尾落稳",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0090",
+      "title": "把问题交给你",
+      "style": "closing",
+      "style_label": "收束",
+      "level": 3,
+      "devices": [
+        "callback",
+        "call_to_action"
+      ],
+      "word_count": 32,
+      "text": "I began this talk with a question I could not answer alone. I end it by asking you to answer it with your own work, your own words, and your own voice.",
+      "metrics": {
+        "target_wpm": 129,
+        "pitch_range_st": 7.76,
+        "pitch_std_st": 2.32,
+        "stress_contrast_db": 8.76,
+        "energy_range_db": 17.87,
+        "mean_phrase_sec": 2.77,
+        "pause_rate_per_min": 9.22,
+        "end_rise_ratio": 0.1
+      },
+      "delivery_hint": "行动句放慢，句尾落稳",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0091",
+      "title": "四百人的调查",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "data",
+        "contrast"
+      ],
+      "word_count": 29,
+      "text": "In 2023, our school surveyed four hundred students. Sixty-two percent said they were afraid to speak up in class, yet ninety percent said they had something worth saying.",
+      "metrics": {
+        "target_wpm": 130,
+        "pitch_range_st": 6.35,
+        "pitch_std_st": 1.94,
+        "stress_contrast_db": 8.1,
+        "energy_range_db": 15.21,
+        "mean_phrase_sec": 2.21,
+        "pause_rate_per_min": 6.69,
+        "end_rise_ratio": 0.05
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0092",
+      "title": "差距不在天赋",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "data",
+        "claim"
+      ],
+      "word_count": 28,
+      "text": "The gap is not talent; it is practice. Students who spoke once a week improved their clarity scores twice as fast as those who spoke once a month.",
+      "metrics": {
+        "target_wpm": 146,
+        "pitch_range_st": 8.01,
+        "pitch_std_st": 2.35,
+        "stress_contrast_db": 9.92,
+        "energy_range_db": 18.84,
+        "mean_phrase_sec": 2.83,
+        "pause_rate_per_min": 8.77,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0093",
+      "title": "九成听众记住最后一句",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 2,
+      "devices": [
+        "data",
+        "tip"
+      ],
+      "word_count": 26,
+      "text": "Nine out of ten listeners remember the last sentence of a talk. That is why I spend more time writing my ending than choosing my shirt.",
+      "metrics": {
+        "target_wpm": 135,
+        "pitch_range_st": 6.89,
+        "pitch_std_st": 2.07,
+        "stress_contrast_db": 8.69,
+        "energy_range_db": 16.38,
+        "mean_phrase_sec": 2.41,
+        "pause_rate_per_min": 7.36,
+        "end_rise_ratio": 0.08
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0094",
+      "title": "三十人对三十人",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 4,
+      "devices": [
+        "experiment",
+        "data"
+      ],
+      "word_count": 26,
+      "text": "Our experiment used two groups of thirty. The group that paused for one second after each key point scored fourteen percent higher on a recall quiz.",
+      "metrics": {
+        "target_wpm": 153,
+        "pitch_range_st": 8.74,
+        "pitch_std_st": 2.54,
+        "stress_contrast_db": 10.72,
+        "energy_range_db": 20.44,
+        "mean_phrase_sec": 3.1,
+        "pause_rate_per_min": 9.68,
+        "end_rise_ratio": 0.19
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0095",
+      "title": "九十秒乘以一年",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "calculation"
+      ],
+      "word_count": 29,
+      "text": "A tiny number explains the habit: ninety seconds of practice a day is ten hours a year. That is enough to change how a person walks into a room.",
+      "metrics": {
+        "target_wpm": 142,
+        "pitch_range_st": 7.62,
+        "pitch_std_st": 2.26,
+        "stress_contrast_db": 9.49,
+        "energy_range_db": 17.98,
+        "mean_phrase_sec": 2.68,
+        "pause_rate_per_min": 8.28,
+        "end_rise_ratio": 0.12
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0096",
+      "title": "紧张的真相",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 2,
+      "devices": [
+        "data",
+        "reframe"
+      ],
+      "word_count": 25,
+      "text": "Roughly seventy percent of people report feeling nervous before a speech. Only a small share actually lose control. Nervousness is a signal, not a verdict.",
+      "metrics": {
+        "target_wpm": 132,
+        "pitch_range_st": 6.5,
+        "pitch_std_st": 1.97,
+        "stress_contrast_db": 8.26,
+        "energy_range_db": 15.53,
+        "mean_phrase_sec": 2.26,
+        "pause_rate_per_min": 6.87,
+        "end_rise_ratio": 0.06
+      },
+      "delivery_hint": "数据读清，读完停半秒再给结论",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0097",
+      "title": "放慢反而更专注",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "trend",
+        "contrast"
+      ],
+      "word_count": 28,
+      "text": "Look at the trend line: when the speaker slowed from one hundred and seventy to one hundred and forty words per minute, the audience's attention rose, not fell.",
+      "metrics": {
+        "target_wpm": 148,
+        "pitch_range_st": 8.26,
+        "pitch_std_st": 2.41,
+        "stress_contrast_db": 10.19,
+        "energy_range_db": 19.37,
+        "mean_phrase_sec": 2.92,
+        "pause_rate_per_min": 9.07,
+        "end_rise_ratio": 0.16
+      },
+      "delivery_hint": "转折词前的部分压低，转折后抬起",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0098",
+      "title": "只改一个指标",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "experiment"
+      ],
+      "word_count": 29,
+      "text": "One hour of training changed one metric: filler words fell from twelve per minute to four. Nothing else moved, and that was exactly the goal of the first week.",
+      "metrics": {
+        "target_wpm": 138,
+        "pitch_range_st": 7.23,
+        "pitch_std_st": 2.16,
+        "stress_contrast_db": 9.06,
+        "energy_range_db": 17.13,
+        "mean_phrase_sec": 2.54,
+        "pause_rate_per_min": 7.79,
+        "end_rise_ratio": 0.1
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0099",
+      "title": "被忘掉的演示",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 3,
+      "devices": [
+        "cost"
+      ],
+      "word_count": 26,
+      "text": "Each year, companies spend billions on presentations that audiences forget. The cost is not the slide deck; it is the idea that never reached a decision.",
+      "metrics": {
+        "target_wpm": 129,
+        "pitch_range_st": 6.2,
+        "pitch_std_st": 1.9,
+        "stress_contrast_db": 7.94,
+        "energy_range_db": 14.88,
+        "mean_phrase_sec": 2.15,
+        "pause_rate_per_min": 6.5,
+        "end_rise_ratio": 0.04
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    },
+    {
+      "id": "corpus-0100",
+      "title": "停顿的两条边界",
+      "style": "data_story",
+      "style_label": "数据论证",
+      "level": 4,
+      "devices": [
+        "chart",
+        "bounds"
+      ],
+      "word_count": 28,
+      "text": "The next chart shows why pace matters: as pauses grow longer than two seconds, listeners stop tracking the argument; shorter than a quarter second, they lose the beat.",
+      "metrics": {
+        "target_wpm": 145,
+        "pitch_range_st": 7.96,
+        "pitch_std_st": 2.34,
+        "stress_contrast_db": 9.86,
+        "energy_range_db": 18.72,
+        "mean_phrase_sec": 2.81,
+        "pause_rate_per_min": 8.7,
+        "end_rise_ratio": 0.14
+      },
+      "delivery_hint": "按意群断句，重读每句的信息词",
+      "source": "original"
+    }
+  ]
+}

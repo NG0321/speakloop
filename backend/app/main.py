@@ -60,6 +60,15 @@ from .pipeline.content_diagnosis import (
     is_content_verified,
 )
 from .pipeline.drill_manager import load_drills
+from .pipeline.evidence_feedback import build_audio_evidence_item
+from .pipeline.prosody import (
+    EvidenceAssessment,
+    PROMPT_RETRY,
+    analyze_prosody,
+    assess_evidence,
+)
+from .pipeline.script_polish import polish_script
+from .pipeline.speech_corpus import build_prosody_items, evaluate_against_corpus
 from .pipeline.visual_diagnosis import diagnose_visual
 from .pipeline.real_diagnosis import build_diagnosis_items, transcribe_with_whisper
 from .pipeline.recommender import (
@@ -297,6 +306,59 @@ class DrillSubmitResponse(_HttpModel):
     passed: bool | None = None
     reasons: list[str] | None = None
     benchmark_id: str | None = None
+    # HTTP-layer extensions (api.md section 9): measured evidence fields.
+    prompt: str | None = None
+    evidence_state: str | None = None
+    prosody: dict[str, Any] | None = None
+
+
+class PolishRequest(_HttpModel):
+    script: str = Field(min_length=1, max_length=12000)
+    style: str | None = None
+    measured: dict[str, Any] | None = None
+
+
+class PolishSentenceOut(_HttpModel):
+    index: int
+    original: str
+    revised: str
+    changed: bool
+    issues: list[str]
+    actions: list[str]
+    phrases: list[str]
+    stress_words: list[str]
+
+
+class PolishReferenceOut(_HttpModel):
+    id: str
+    title: str
+    style: str
+    style_label: str
+    delivery_hint: str
+
+
+class PolishStatsOut(_HttpModel):
+    sentence_count: int
+    word_count_before: int
+    word_count_after: int
+    average_sentence_words: float
+    long_sentence_count: int
+    changed_count: int
+    split_count: int
+    trim_count: int
+    weak_opener: bool
+
+
+class PolishResponse(_HttpModel):
+    script: str
+    style: str
+    style_label: str
+    summary: str
+    sentences: list[PolishSentenceOut]
+    full_rewrite: str
+    delivery_notes: list[str]
+    references: list[PolishReferenceOut]
+    stats: PolishStatsOut
 
 
 class TrainingTodayResponse(_HttpModel):
@@ -435,6 +497,7 @@ _VISUAL_RATIO_KEYS = (
     "head_down_ratio",
     "gesture_activity",
     "expression_variety",
+    "face_visible_ratio",
 )
 _VISUAL_COUNT_KEYS = ("frames_sampled", "duration_sec")
 _VISUAL_FRAMING_VALUES = ("head", "half", "full")
@@ -556,6 +619,50 @@ def _derive_scaffold(items: list[DiagnosisItem]) -> ScaffoldLevel:
 # ---------------------------------------------------------------------------
 
 
+def _append_items(
+    target: list[DiagnosisItem],
+    incoming: Any,
+    *,
+    used: set[str] | None = None,
+) -> None:
+    """Append items, renaming only colliding ids so order stays readable."""
+    used_ids = used if used is not None else {item.id for item in target}
+    for item in incoming or []:
+        clone = item
+        if clone.id in used_ids:
+            number = len(used_ids) + 1
+            while f"diag-{number:04d}" in used_ids:
+                number += 1
+            clone = clone.model_copy(update={"id": f"diag-{number:04d}"})
+        target.append(clone)
+        used_ids.add(clone.id)
+
+
+def _renumber_items(items: list[DiagnosisItem]) -> list[DiagnosisItem]:
+    """Give the final list sequential contract ids diag-0001, diag-0002, ..."""
+    return [
+        item.model_copy(update={"id": f"diag-{index:04d}"})
+        for index, item in enumerate(items, start=1)
+    ]
+
+
+def _session_meta(
+    session_id: str,
+    duration_sec: float,
+    scenario: ScenarioParams,
+    anxiety_before: int | None,
+) -> SessionMeta:
+    return SessionMeta(
+        session_id=session_id,
+        created_at="2026-01-01T00:00:00Z",
+        duration_sec=duration_sec,
+        scenario=scenario.model_dump_json(),
+        anonymized=True,
+        anxiety_before=anxiety_before,
+        anxiety_after=None,
+    )
+
+
 async def _run_diagnosis_pipeline(
     session_id: str,
     reference_text: str,
@@ -565,17 +672,30 @@ async def _run_diagnosis_pipeline(
     audio_bytes: bytes,
     audio_filename: str | None,
     visual_metrics: dict[str, Any] | None,
+    context_out: dict[str, Any] | None = None,
 ) -> DiagnosisResult:
-    """Assemble DiagnosisResult from audio features and content diagnosis."""
+    """Assemble DiagnosisResult from measured audio evidence and content rules.
+
+    Evaluation is evidence-first: the actual recording decides whether there is
+    enough voice to score at all, and prosody comparisons come from measured
+    numbers against the local corpus. The reference script is never treated as
+    the learner's transcript.
+    """
     words = _coerce_words(getattr(features, "words", None) or [])
     full_text = str(getattr(features, "full_text", "") or "")
     duration_sec = float(getattr(features, "duration_sec", 0.0) or 0.0)
 
-    # Track whether a real transcript exists so content items can state clearly
-    # whether the learner's actual words were checked or only the reference echo.
     feature_asr_available = bool(getattr(features, "asr_available", False))
     feature_fallback_used = bool(getattr(features, "fallback_used", False))
     forced_whisper_ok = False
+
+    try:
+        prosody = analyze_prosody(audio_bytes)
+    except Exception:
+        log.warning("Prosody analysis failed; using transcript evidence only.", exc_info=True)
+        prosody = None
+    if prosody is not None and duration_sec <= 0:
+        duration_sec = prosody.duration_sec
 
     force_whisper = os.getenv("SPEAKLOOP_FORCE_WHISPER", "0") == "1"
     if force_whisper or not words or not full_text:
@@ -589,7 +709,7 @@ async def _run_diagnosis_pipeline(
                 duration_sec = asr_duration
             log.info("Whisper produced %d words and %.2fs audio", len(words), duration_sec)
         except Exception as exc:
-            log.warning("Whisper transcription unavailable; using template fallback: %s", exc)
+            log.warning("Whisper transcription unavailable; using measured audio evidence: %s", exc)
 
     asr_verified = is_content_verified(
         full_text,
@@ -598,15 +718,87 @@ async def _run_diagnosis_pipeline(
         asr_available=feature_asr_available or forced_whisper_ok,
         fallback_used=feature_fallback_used and not forced_whisper_ok,
     )
-
-    transcript = Transcript(full_text=full_text, words=words, language="en")
+    heard_words = len(words) if asr_verified else None
 
     try:
-        content_result = await _maybe_await(
-            diagnose_content(transcript)
+        assessment = assess_evidence(
+            prosody, reference_text, duration_sec, heard_words=heard_words
         )
-        # Member B exposes diagnose_content() as a bare list of DiagnosisItem.
-        # Older wrappers returned a dict with items/skill_states; accept both.
+    except Exception:
+        log.warning("Evidence assessment failed.", exc_info=True)
+        assessment = EvidenceAssessment(
+            "unknown", PROMPT_RETRY, 0.0, 0.0, 0.0, heard_words
+        )
+
+    evaluation = None
+    if assessment.activity == "ok" and prosody is not None:
+        try:
+            evaluation = evaluate_against_corpus(
+                prosody, reference_text, heard_words=heard_words
+            )
+        except Exception:
+            log.warning("Corpus evaluation failed; prosody items skipped.", exc_info=True)
+
+    if context_out is not None:
+        context_out.update(
+            {
+                "prosody": prosody,
+                "assessment": assessment,
+                "activity": assessment.activity,
+                "prompt": assessment.prompt if assessment.activity != "ok" else None,
+                "evaluation": evaluation,
+                "heard_words": heard_words,
+                "asr_verified": asr_verified,
+                "speech_sec": prosody.speech_sec if prosody is not None else None,
+            }
+        )
+
+    # ---- Not enough measured speech: say "请开始朗诵" / "请继续发音" only ----
+    if assessment.activity != "ok":
+        items: list[DiagnosisItem] = [
+            build_audio_evidence_item(assessment, duration_sec, index=1)
+        ]
+        used: set[str] = {items[0].id}
+        if visual_metrics:
+            try:
+                visual_items = _coerce_items(
+                    diagnose_visual(
+                        visual_metrics, duration_sec, scenario_params=scenario
+                    )
+                )
+                _append_items(items, visual_items, used=used)
+            except Exception:
+                log.warning(
+                    "Visual diagnosis unavailable; continuing without visual items.",
+                    exc_info=True,
+                )
+        return DiagnosisResult(
+            session_meta=_session_meta(session_id, duration_sec, scenario, anxiety_before),
+            transcript=Transcript(full_text="", words=[], language="en"),
+            items=_renumber_items(items),
+            skill_states=[],
+            overall_scaffold_level="L4",
+        )
+
+    # ---- Enough measured speech: prosody evaluation + content + visual ----
+    transcript = Transcript(
+        full_text=full_text if asr_verified else "",
+        words=words if asr_verified else [],
+        language="en",
+    )
+    prosody_items: list[DiagnosisItem] = []
+    if evaluation is not None:
+        try:
+            prosody_items = build_prosody_items(evaluation, duration_sec, start_index=1)
+        except Exception:
+            log.warning("Prosody item generation failed.", exc_info=True)
+            prosody_items = []
+
+    content_items: list[DiagnosisItem] = []
+    skill_states: list[SkillState] = []
+    overall: Any = None
+    try:
+        content_result = await _maybe_await(diagnose_content(transcript))
         if isinstance(content_result, (list, tuple)):
             raw_items: Any = content_result
             raw_states: Any = None
@@ -615,111 +807,96 @@ async def _run_diagnosis_pipeline(
             raw_items = _read_field(content_result, "items")
             raw_states = _read_field(content_result, "skill_states")
             raw_overall = _read_field(content_result, "overall_scaffold_level")
-        items = _coerce_items(raw_items)
+        content_items = _coerce_items(raw_items)
         skill_states = _coerce_skill_states(raw_states)
         overall = raw_overall
-        if not items:
-            items = _coerce_items(
+        if not content_items and asr_verified:
+            content_items = _coerce_items(
                 build_diagnosis_items(transcript, reference_text, duration_sec)
             )
-
         if asr_verified:
-            # Real ASR: check whether the learner actually read the reference.
-            mismatch = diagnose_reading_consistency(
-                reference_text, full_text, duration_sec
-            )
+            mismatch = diagnose_reading_consistency(reference_text, full_text, duration_sec)
             if mismatch is not None:
-                used_ids = {item.id for item in items}
+                used_ids = {item.id for item in content_items}
                 if mismatch.id in used_ids:
                     next_number = len(used_ids) + 1
                     while f"diag-{next_number:04d}" in used_ids:
                         next_number += 1
-                    mismatch.id = f"diag-{next_number:04d}"
-                    mismatch.evidence_ref = f"audio-ref-{next_number:04d}"
-                items.append(mismatch)
+                    mismatch = mismatch.model_copy(
+                        update={
+                            "id": f"diag-{next_number:04d}",
+                            "evidence_ref": f"audio-ref-{next_number:04d}",
+                        }
+                    )
+                content_items.append(mismatch)
         else:
-            # No verified transcript: state explicitly that the spoken content
-            # was not checked; OIS stays complete and contract fields unchanged.
-            items = annotate_items_asr_degraded(items)
-
+            content_items = annotate_items_asr_degraded(content_items)
         if overall not in ("L1", "L2", "L3", "L4"):
-            overall = _derive_scaffold(items)
+            overall = None
     except Exception:
-        # LLM unavailable, a banned word hit, or malformed OIS: contract 5.3
-        # requires a template item marked in observation and L4 support.
-        items = _fallback_items(duration_sec)
-        if not asr_verified:
-            items = annotate_items_asr_degraded(items)
+        log.warning("Content diagnosis failed; keeping measured items.", exc_info=True)
+        if asr_verified and not prosody_items:
+            content_items = _coerce_items(_fallback_items(duration_sec))
+        else:
+            content_items = []
         skill_states = []
-        overall = "L4"
+        overall = None
 
-    # Optional visual diagnosis: aggregate ratios only, never raw frames.
+    items = []
+    used = set()
+    _append_items(items, prosody_items, used=used)
+    _append_items(items, content_items, used=used)
+
     if visual_metrics:
         try:
             visual_items = _coerce_items(
-                diagnose_visual(
-                    visual_metrics,
-                    duration_sec,
-                    scenario_params=scenario,
-                )
+                diagnose_visual(visual_metrics, duration_sec, scenario_params=scenario)
             )
-            used_ids = {item.id for item in items}
-            for item in visual_items:
-                if item.id in used_ids:
-                    next_number = len(used_ids) + 1
-                    while f"diag-{next_number:04d}" in used_ids:
-                        next_number += 1
-                    item.id = f"diag-{next_number:04d}"
-                used_ids.add(item.id)
-                items.append(item)
+            _append_items(items, visual_items, used=used)
         except Exception:
             log.warning(
                 "Visual diagnosis unavailable; continuing without visual items.",
                 exc_info=True,
             )
 
-    # Auto-judge standard-sample comparison. The suggestion is produced by
-    # auto_judge.build_comparison_item, which routes text through the single
-    # forbidden-word list and the 5.3 fallback template. A failure here never
-    # breaks the primary diagnosis.
-    try:
-        benchmark = select_benchmark(load_benchmarks())
-        judge_metrics = compute_metrics(features, reference_text)
-        verdict = judge(judge_metrics, benchmark)
-        comparison = build_comparison_item(
-            verdict, judge_metrics, benchmark, sub_skill="skill-0002"
-        )
-        if not asr_verified:
-            # Coverage was computed against a reference echo, not real speech.
-            comparison = annotate_asr_degraded(comparison)
-        comparison.id = f"diag-{len(items) + 1:04d}"
-        if comparison.id not in {item.id for item in items}:
-            items.append(comparison)
-        praise = build_praise_item(
-            verdict, judge_metrics, benchmark, sub_skill="skill-0002"
-        )
-        if praise is not None:
-            praise.id = f"diag-{len(items) + 1:04d}"
-            if praise.id not in {item.id for item in items}:
-                items.append(praise)
-    except Exception:
-        log.info("Auto judge comparison item was not available.", exc_info=True)
+    # Standard-sample comparison & praise only when measured prosody items are
+    # absent; otherwise the report would repeat the same dimension twice.
+    if not prosody_items:
+        try:
+            benchmark = select_benchmark(load_benchmarks())
+            judge_metrics = compute_metrics(
+                features,
+                reference_text,
+                prosody=prosody,
+                heard_words=heard_words,
+                speech_sec=prosody.speech_sec if prosody is not None else None,
+                content_verified=asr_verified,
+            )
+            verdict = judge(judge_metrics, benchmark)
+            comparison = build_comparison_item(
+                verdict, judge_metrics, benchmark, sub_skill="skill-0002"
+            )
+            if not asr_verified:
+                comparison = annotate_asr_degraded(comparison)
+            _append_items(items, [comparison], used=used)
+            praise = build_praise_item(
+                verdict, judge_metrics, benchmark, sub_skill="skill-0002"
+            )
+            if praise is not None:
+                _append_items(items, [praise], used=used)
+        except Exception:
+            log.info("Auto judge comparison item was not available.", exc_info=True)
 
-    if visual_metrics:
-        overall = _derive_scaffold(items)
+    if not items:
+        items = _coerce_items(_fallback_items(duration_sec))
+        skill_states = []
+
+    overall = _derive_scaffold(items)
 
     return DiagnosisResult(
-        session_meta=SessionMeta(
-            session_id=session_id,
-            created_at="2026-01-01T00:00:00Z",
-            duration_sec=duration_sec,
-            scenario=scenario.model_dump_json(),
-            anonymized=True,
-            anxiety_before=anxiety_before,
-            anxiety_after=None,
-        ),
+        session_meta=_session_meta(session_id, duration_sec, scenario, anxiety_before),
         transcript=transcript,
-        items=items,
+        items=_renumber_items(items),
         skill_states=skill_states,
         overall_scaffold_level=overall,
     )
@@ -824,12 +1001,14 @@ async def diagnose(
     await file.seek(0)
     audio_bytes = await file.read()
 
-    # Cache only numeric features for a later auto-judge submit. Raw audio
-    # bytes are never persisted and are released when this request ends.
-    AUTO_JUDGE_CONTEXT[session_id] = {
+    # Cache only numeric features and measured evidence for a later auto-judge
+    # submit. Raw audio bytes are never persisted and are released when this
+    # request ends.
+    context: dict[str, Any] = {
         "features": features,
         "reference_text": reference_text,
     }
+    AUTO_JUDGE_CONTEXT[session_id] = context
 
     try:
         result = await _run_diagnosis_pipeline(
@@ -841,6 +1020,7 @@ async def diagnose(
             audio_bytes,
             file.filename,
             parsed_visual_metrics,
+            context_out=context,
         )
     except ApiError:
         raise
@@ -907,6 +1087,9 @@ async def submit_drill(
     auto_score: float | None = None
     auto_reasons: list[str] | None = None
     auto_benchmark_id: str | None = None
+    auto_prompt: str | None = None
+    evidence_state: str | None = None
+    prosody_payload: dict[str, Any] | None = None
     if payload.auto_judge:
         context = AUTO_JUDGE_CONTEXT.get(payload.session_id)
         if context is None or context.get("features") is None:
@@ -915,30 +1098,67 @@ async def submit_drill(
                 "INVALID_REQUEST",
                 "No audio features for this session; upload audio via POST /diagnose first.",
             )
-        try:
-            benchmark = select_benchmark(
-                load_benchmarks(),
-                category=payload.benchmark_id or None,
-                benchmark_id=payload.benchmark_id,
-            )
-            metrics = compute_metrics(context["features"], context["reference_text"])
-            verdict = judge(metrics, benchmark)
-            # Validate the generated OIS suggestion against the single
-            # forbidden-word list; fallback template applies when it hits.
-            build_comparison_item(
-                verdict, metrics, benchmark, sub_skill=skill_id
-            )
-        except BenchmarkError as exc:
-            raise ApiError(
-                500,
-                "PIPELINE_FAILURE",
-                "Auto judge benchmark is unavailable.",
-                {"reason": str(exc)},
-            ) from exc
-        decided_passed = verdict.passed
-        auto_score = verdict.score
-        auto_reasons = list(verdict.reasons)
-        auto_benchmark_id = verdict.benchmark_id
+        activity = str(context.get("activity") or "ok")
+        evidence_state = activity
+        if activity != "ok":
+            # Measured evidence says there was no (or almost no) voice: never
+            # score a reference echo; return the matching prompt instead.
+            auto_prompt = str(context.get("prompt") or PROMPT_RETRY)
+            auto_benchmark_id = "evidence-gate"
+            auto_score = 0.0
+            auto_reasons = [auto_prompt]
+            if activity == "silent":
+                auto_reasons.append(
+                    "本次录音没有检测到有效发声（实测有效发声不足 0.6 秒），未计分；请开始朗诵后再提交。"
+                )
+            elif activity == "sparse":
+                auto_reasons.append(
+                    "本次只检测到少量发音，不足以判断语速和停顿，未计分；请继续发音，把稿子读完再提交。"
+                )
+            else:
+                auto_reasons.append(
+                    "本次音频没有可测量的有效人声，无法给出评分；请重新录制后再提交。"
+                )
+            decided_passed = False
+        else:
+            try:
+                benchmark = select_benchmark(
+                    load_benchmarks(),
+                    category=payload.benchmark_id or None,
+                    benchmark_id=payload.benchmark_id,
+                )
+                prosody = context.get("prosody")
+                metrics = compute_metrics(
+                    context["features"],
+                    context["reference_text"],
+                    prosody=prosody,
+                    heard_words=context.get("heard_words"),
+                    speech_sec=context.get("speech_sec"),
+                    content_verified=context.get("asr_verified"),
+                )
+                verdict = judge(metrics, benchmark)
+                # Validate the generated OIS suggestion against the single
+                # forbidden-word list; fallback template applies when it hits.
+                build_comparison_item(
+                    verdict, metrics, benchmark, sub_skill=skill_id
+                )
+            except BenchmarkError as exc:
+                raise ApiError(
+                    500,
+                    "PIPELINE_FAILURE",
+                    "Auto judge benchmark is unavailable.",
+                    {"reason": str(exc)},
+                ) from exc
+            decided_passed = verdict.passed
+            auto_score = verdict.score
+            auto_reasons = list(verdict.reasons)
+            auto_benchmark_id = verdict.benchmark_id
+            evaluation = context.get("evaluation")
+            if evaluation is not None:
+                try:
+                    prosody_payload = evaluation.to_dict()
+                except Exception:
+                    prosody_payload = None
     else:
         decided_passed = bool(payload.passed)
 
@@ -990,6 +1210,9 @@ async def submit_drill(
         passed=decided_passed,
         reasons=auto_reasons,
         benchmark_id=auto_benchmark_id,
+        prompt=auto_prompt,
+        evidence_state=evidence_state,
+        prosody=prosody_payload,
     )
 
 
@@ -1053,6 +1276,32 @@ async def training_today(
         integration_task=integration_task,
         reason=reason,
     )
+
+
+# ---------------------------------------------------------------------------
+# Script polishing (HTTP-layer extension, api.md section 9)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/polish/script", response_model=PolishResponse)
+async def polish_script_route(payload: PolishRequest) -> PolishResponse:
+    """Rewrite the learner's script with targeted, traceable edits."""
+    try:
+        result = polish_script(
+            payload.script,
+            measured=payload.measured,
+            style=payload.style,
+        )
+    except ValueError as exc:
+        raise ApiError(400, "INVALID_REQUEST", str(exc)) from exc
+    except Exception as exc:  # pragma: no cover - defensive boundary
+        raise ApiError(
+            500,
+            "PIPELINE_FAILURE",
+            "Script polishing failed.",
+            {"reason": str(exc)},
+        ) from exc
+    return PolishResponse(**result)
 
 
 # ---------------------------------------------------------------------------

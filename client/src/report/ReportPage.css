@@ -1513,3 +1513,34 @@
 .rp-delete-zone .ci-confirm {
   align-items: center;
 }
+
+/* ---- 实测提示横幅 / 润色板块 ---- */
+.rp-prompt-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #f5c2c2;
+}
+.rp-prompt-item strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #b91c1c;
+}
+.rp-prompt-item p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #7f1d1d;
+}
+.rp-prompt-item .rp-prompt-act {
+  color: #334155;
+}
+.rp-polish {
+  margin: 12px 0;
+}

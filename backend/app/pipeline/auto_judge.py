@@ -159,56 +159,121 @@ def select_benchmark(
     return benchmarks[0]
 
 
-def compute_metrics(features: Any, reference_text: str) -> dict[str, float]:
-    """Derive judge metrics from an AudioFeatureSet without keeping audio."""
+def compute_metrics(
+    features: Any,
+    reference_text: str,
+    *,
+    prosody: Any | None = None,
+    heard_words: int | None = None,
+    speech_sec: float | None = None,
+    content_verified: bool | None = None,
+) -> dict[str, float]:
+    """Derive judge metrics from measured evidence, never from a reference echo.
+
+    ``prosody`` (optional ``ProsodyReport``) supplies measured speech time,
+    pace and pauses when ASR is unavailable. ``content_verified`` must be True
+    only when a real transcript was checked against the reference; otherwise
+    coverage stays 0.0 and the judge skips the coverage rule.
+    """
     duration = max(0.0, _safe_float(getattr(features, "duration_sec", 0.0)))
     words = list(getattr(features, "words", None) or [])
+    asr_available = bool(getattr(features, "asr_available", False))
+    fallback_used = bool(getattr(features, "fallback_used", False))
+    if content_verified is None:
+        content_verified = bool(asr_available and not fallback_used and words)
     fillers = list(getattr(features, "fillers", None) or [])
     pauses = list(getattr(features, "pauses", None) or [])
-    wpm = max(0.0, _safe_float(getattr(features, "wpm", 0.0)))
-    filler_density = (len(fillers) / duration * 60.0) if duration > 0 else 0.0
-    max_pause = max(
-        (_safe_float(getattr(pause, "duration_sec", 0.0)) for pause in pauses),
-        default=0.0,
+    real_speech_sec = (
+        max(0.0, _safe_float(speech_sec))
+        if speech_sec is not None
+        else max(0.0, _safe_float(getattr(prosody, "speech_sec", 0.0)))
+    )
+    if heard_words is not None and heard_words > 0 and real_speech_sec > 0:
+        wpm = heard_words / real_speech_sec * 60.0
+    elif prosody is not None and getattr(prosody, "available", False):
+        wpm = max(0.0, _safe_float(getattr(prosody, "articulation_wpm", 0.0)))
+    elif content_verified and duration > 0:
+        wpm = len(words) / duration * 60.0
+    else:
+        wpm = 0.0
+
+    if prosody is not None and getattr(prosody, "pause_count", 0) >= 0 and getattr(prosody, "available", False):
+        max_pause = _safe_float(getattr(prosody, "max_pause_sec", 0.0))
+    else:
+        max_pause = max(
+            (_safe_float(getattr(pause, "duration_sec", 0.0)) for pause in pauses),
+            default=0.0,
+        )
+    filler_density = (
+        (len(fillers) / duration * 60.0) if (duration > 0 and content_verified) else 0.0
     )
     low_confidence = (
         sum(1 for word in words if getattr(word, "low_confidence", False)) / len(words)
-        if words else 0.0
+        if words
+        else 0.0
     )
     transcript_text = str(getattr(features, "full_text", "") or "")
+    coverage = (
+        _coverage(reference_text, transcript_text) if content_verified else 0.0
+    )
     return {
         "duration_sec": round(duration, 3),
+        "speech_sec": round(real_speech_sec, 3),
         "wpm": round(wpm, 1),
         "filler_density": round(filler_density, 2),
         "max_pause_sec": round(max_pause, 3),
         "low_confidence_ratio": round(low_confidence, 4),
-        "coverage": _coverage(reference_text, transcript_text),
+        "coverage": coverage,
+        "content_verified": 1.0 if content_verified else 0.0,
+        "fillers_known": 1.0 if content_verified else 0.0,
+        "words_known": 1.0 if (content_verified and words) else 0.0,
     }
 
 
 def judge(metrics: Mapping[str, float], benchmark: Benchmark) -> JudgeVerdict:
-    """Compare metrics with one benchmark and return passed/score/reasons."""
-    reasons: list[str] = []
+    """Compare measured metrics with one benchmark; never rewards silence."""
+    problems: list[str] = []
+    notes: list[str] = []
     penalty = 0.0
+    content_verified = _safe_float(metrics.get("content_verified"), 1.0) >= 0.5
+    fillers_known = _safe_float(metrics.get("fillers_known"), 1.0) >= 0.5
+    words_known = _safe_float(metrics.get("words_known"), 1.0) >= 0.5
 
     target = benchmark.target_wpm
     low_wpm = round(target * (1.0 - _WPM_WINDOW_RATIO), 1)
     high_wpm = round(target * (1.0 + _WPM_WINDOW_RATIO), 1)
     wpm = _safe_float(metrics.get("wpm"))
+    if not content_verified:
+        notes.append(
+            "本次未启用语音转写，内容与参考稿是否一致未核验；以上判定只依据实测发声、语速和停顿。"
+        )
+    if wpm <= 0.0:
+        problems.append(
+            f"没有测到有效语速（0 WPM，目标 {target:.0f} WPM）；请发出声音，把稿子读完再录一遍。"
+        )
+        return JudgeVerdict(
+            passed=False,
+            score=0.0,
+            reasons=tuple(problems + notes),
+            benchmark_id=benchmark.benchmark_id,
+        )
     if wpm < low_wpm or wpm > high_wpm:
-        penalty += _PENALTY["wpm"]
-        # Direction wording must be accurate: below the window needs a raise,
-        # above it needs a reduction. "升到"/"降到" avoid contract 5.2 banwords.
         direction = "升到" if wpm < low_wpm else "降到"
-        reasons.append(
+        deviation = (
+            (low_wpm - wpm) / max(low_wpm, 1.0)
+            if wpm < low_wpm
+            else (wpm - high_wpm) / max(high_wpm, 1.0)
+        )
+        penalty += min(0.6, _PENALTY["wpm"] + max(0.0, deviation) * 1.4)
+        problems.append(
             f"你的语速 {wpm:.0f} WPM，标准目标 {target:.0f} WPM；"
             f"请对照标准样例跟读 3 遍，把语速{direction} {low_wpm:.0f}—{high_wpm:.0f} WPM。"
         )
 
     density = _safe_float(metrics.get("filler_density"))
-    if density > benchmark.max_filler_density:
+    if fillers_known and density > benchmark.max_filler_density:
         penalty += _PENALTY["filler"]
-        reasons.append(
+        problems.append(
             f"填充词密度 {density:.1f} 次/分钟，标准上限 {benchmark.max_filler_density:.1f} 次/分钟；"
             "请在停顿处替换填充词，录 2 遍确认每遍填充词数为 0。"
         )
@@ -216,30 +281,30 @@ def judge(metrics: Mapping[str, float], benchmark: Benchmark) -> JudgeVerdict:
     pause_sec = _safe_float(metrics.get("max_pause_sec"))
     if pause_sec > benchmark.max_pause_sec:
         penalty += _PENALTY["pause"]
-        reasons.append(
+        problems.append(
             f"最长停顿 {pause_sec:.1f} 秒，标准上限 {benchmark.max_pause_sec:.1f} 秒；"
             f"请把停顿收短到 {benchmark.max_pause_sec:.1f} 秒以内，录 2 遍确认。"
         )
 
     low_conf = _safe_float(metrics.get("low_confidence_ratio"))
-    if low_conf > _LOW_CONFIDENCE_LIMIT:
+    if words_known and low_conf > _LOW_CONFIDENCE_LIMIT:
         penalty += _PENALTY["low_confidence"]
-        reasons.append(
+        problems.append(
             f"低置信词占比 {low_conf:.0%}，标准上限 {_LOW_CONFIDENCE_LIMIT:.0%}；"
             "请逐词跟读不清楚的片段，录 2 遍确认发音可辨。"
         )
 
     coverage = _safe_float(metrics.get("coverage"), 1.0)
-    if coverage < _COVERAGE_LIMIT:
+    if content_verified and coverage < _COVERAGE_LIMIT:
         penalty += _PENALTY["coverage"]
-        reasons.append(
+        problems.append(
             f"内容覆盖 {coverage:.0%}，标准下限 {_COVERAGE_LIMIT:.0%}；"
             "请按参考稿补齐缺失要点，录 2 遍确认全部要点齐全。"
         )
 
-    if not reasons:
-        reasons.append(
-            f"各项指标落入标准样例区间，语速 {wpm:.0f} WPM，目标 {target:.0f} WPM；"
+    if not problems:
+        problems.append(
+            f"各项实测指标落入标准样例区间，语速 {wpm:.0f} WPM，目标 {target:.0f} WPM；"
             "保持本次节奏，再录 1 遍固定这个状态。"
         )
 
@@ -247,7 +312,7 @@ def judge(metrics: Mapping[str, float], benchmark: Benchmark) -> JudgeVerdict:
     return JudgeVerdict(
         passed=score >= benchmark.min_score,
         score=score,
-        reasons=tuple(reasons),
+        reasons=tuple(problems + notes),
         benchmark_id=benchmark.benchmark_id,
     )
 
@@ -267,20 +332,29 @@ def build_comparison_item(
     duration = max(0.0, _safe_float(metrics.get("duration_sec")))
     suggestion = " ".join(verdict.reasons)
     severity = "high" if verdict.score < 0.5 else "medium" if verdict.score < 0.7 else "low"
+    fillers_known = _safe_float(metrics.get("fillers_known"), 1.0) >= 0.5
+    content_verified = _safe_float(metrics.get("content_verified"), 1.0) >= 0.5
+    observation_parts = [
+        f"标准样例对比：实测语速 {_safe_float(metrics.get('wpm')):.0f} WPM"
+        f"（目标 {benchmark.target_wpm:.0f}）",
+        f"最长停顿 {_safe_float(metrics.get('max_pause_sec')):.1f} 秒"
+        f"（上限 {benchmark.max_pause_sec:.1f}）",
+    ]
+    if fillers_known:
+        observation_parts.append(
+            f"填充词密度 {_safe_float(metrics.get('filler_density')):.1f} 次/分"
+            f"（上限 {benchmark.max_filler_density:.1f}）"
+        )
+    if content_verified:
+        observation_parts.append(f"内容覆盖 {_safe_float(metrics.get('coverage'), 1.0):.0%}")
+    else:
+        observation_parts.append("内容覆盖：本次未核验（未启用语音转写）")
     return build_rule_ois_item(
         diagnosis_id="diag-0001",
         dimension="fluency",
         sub_skill=sub_skill or "skill-0002",
         time_range=[0.0, round(duration, 3)],
-        observation=(
-            f"标准样例对比：语速 {_safe_float(metrics.get('wpm')):.0f} WPM"
-            f"（目标 {benchmark.target_wpm:.0f}），"
-            f"填充词密度 {_safe_float(metrics.get('filler_density')):.1f} 次/分"
-            f"（上限 {benchmark.max_filler_density:.1f}），"
-            f"最长停顿 {_safe_float(metrics.get('max_pause_sec')):.1f} 秒"
-            f"（上限 {benchmark.max_pause_sec:.1f}），"
-            f"内容覆盖 {_safe_float(metrics.get('coverage'), 1.0):.0%}。"
-        ),
+        observation="，".join(observation_parts) + "。",
         impact=(
             "以上指标与标准样例的差距决定本次判定；听众据此确认要点是否清楚。"
         ),
@@ -315,14 +389,15 @@ def build_praise_item(
     wpm = _safe_float(metrics.get("wpm"))
     density = _safe_float(metrics.get("filler_density"))
     coverage = _safe_float(metrics.get("coverage"), 1.0)
-    facts = ["本次朗读已经按参考稿完成"]
-    if low_wpm <= wpm <= high_wpm:
+    content_verified = _safe_float(metrics.get("content_verified"), 0.0) >= 0.5
+    facts = ["本次实测的发声时长与节奏达到标准区间"]
+    if low_wpm <= wpm <= high_wpm and wpm > 0:
         facts.append(f"语速 {wpm:.0f} WPM 落在 {low_wpm:.0f}—{high_wpm:.0f} WPM 区间")
     else:
         facts.append(f"整体得分 {verdict.score:.2f} 达到 {benchmark.min_score:.2f} 的过关线")
-    if density <= benchmark.max_filler_density:
+    if content_verified and density <= benchmark.max_filler_density:
         facts.append(f"填充词密度 {density:.1f} 次/分未超过 {benchmark.max_filler_density:.1f} 次/分")
-    if coverage >= _COVERAGE_LIMIT:
+    if content_verified and coverage >= _COVERAGE_LIMIT:
         facts.append(f"参考稿要点覆盖 {coverage:.0%}")
     return build_rule_ois_item(
         diagnosis_id="diag-0001",
@@ -331,7 +406,7 @@ def build_praise_item(
         time_range=[0.0, round(duration, 3)],
         observation="，".join(facts) + "。",
         impact="听众更容易跟上你的节奏，要点句听起来更清楚，开口时也更从容。",
-        suggestion="把这一遍读得顺的片段记下来，录下一段时沿用同一节奏。",
+        suggestion="把这一遍读得顺的片段记下来，下一遍沿用同一节奏再录 1 次。",
         evidence_ref="audio-ref-0001",
         severity="low",
         scaffold_level_required="L1",

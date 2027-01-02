@@ -57,9 +57,16 @@
 | `reference_text` | str | 是 | 英文参考稿；为空返回 `EMPTY_REFERENCE_TEXT` |
 | `scenario_params` | JSON str | 否 | 见契约 4.5，不合法返回 `BAD_SCENARIO_PARAMS` |
 | `anxiety_before` | int | 否 | 1—5；超出范围返回 `INVALID_REQUEST` |
-| `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `frames_sampled` / `duration_sec`），另可带可选 `framing`（`head` / `half` / `full`，缺省或非法时按 `half` 处理；`head` 表示画面只拍到头，后端跳过手势项）；只传数值，不上传原始画面或小视频；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；后端按既有 `scenario_params` 对镜头项加权（观众 ≥100 的竞赛演讲更重视眼神对视、手势项降级；10—99 的报告场景更重视手势等肢体语言；1—9 的面试/口语考试更重视眼神、手势降级）；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
+| `visual_metrics` | JSON str | 否 | 聚合视觉指标（`eye_contact_ratio` / `head_down_ratio` / `gesture_activity` / `expression_variety` / `face_visible_ratio` / `frames_sampled` / `duration_sec`），另可带可选 `framing`（`head` / `half` / `full`，缺省或非法时按 `half` 处理；`head` 表示画面只拍到头，后端跳过手势项）；只传数值，不上传原始画面或小视频；视觉诊断复用 `dimension="content"`，`evidence_ref` 用 `frame-ref-0001` 形式；后端按既有 `scenario_params` 对镜头项加权（观众 ≥100 的竞赛演讲更重视眼神对视、手势项降级；10—99 的报告场景更重视手势等肢体语言；1—9 的面试/口语考试更重视眼神、手势降级）；`face_visible_ratio`（0—1，缺省按 1.0）低于 0.25 时只返回 1 条 `skill-visual-face`「请正视摄像头」条目（`severity=high`、`scaffold_level_required=L1`），其余镜头指标不参与评价；非法 JSON 或数值越界时记录 warning 并忽略视觉部分，不返回 500 |
 
 > `session_meta` 与 `transcript` 由服务端根据音频生成，不作为请求字段。客户端不传转写文本。
+
+> **实测证据门控（HTTP 层行为，不改第 4 节字段）**：服务端用实测波形计算有效发声时长、语速、音高、轻重音、语气与停顿（`backend/app/pipeline/prosody.py`），并判定本次录音是否真的在读稿：
+> - `silent`（有效发声 < 0.6 秒，例如对着天花板不出声）：只返回 1 条 `sub_skill="skill-evidence-0001"` 的提示条目，`observation` 写明实测有效发声秒数与占比，`suggestion` 以「请开始朗诵」开头，`scaffold_level_required=L4`，`overall_scaffold_level=L4`，`transcript` 为空（`full_text=""`、`words=[]`），`skill_states=[]`。
+> - `sparse`（只读了一点点）：同样只返回 1 条 `skill-evidence-0001` 提示条目，`suggestion` 以「请继续发音」开头，并给出按参考稿长度估算的完整朗读秒数。
+> - `unknown`（无法解码为 16-bit PCM WAV 等）：提示条目 `suggestion` 以「请重新录制」开头。
+> - `ok`：返回五维实测对照生成的 0—3 条 OIS（`pace→B5/fluency`、`intonation→B6/prosody`、`stress→B2/prosody`、`tone→B7/prosody`、`phrasing→B3/fluency`，对照本地 `data/speech_corpus.json` 100 份演讲参考的区间），全部落在区间内时给 2 条 `severity=low` 的亮点条目；OIS 文本一律经 `build_rule_ois_item` 与 5.2 唯一禁止词表校验。
+> - 没有可用语音转写（如未安装 Whisper）时 `transcript.full_text` 为空、`words=[]`，不会把参考稿回显成逐字稿；此时内容类诊断跳过，评析全部来自实测数据。
 
 **响应字段**：`DiagnosisResult`，根对象仅 `session_meta`、`transcript`、`items`、`skill_states`、`overall_scaffold_level` 五字段（契约 4.7）。
 
@@ -278,7 +285,12 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | `score` | float \| None | 自动模式得分 0—1；手动模式为 null |
 | `passed` | bool \| None | 自动模式后端判定结果；手动模式为 null |
 | `reasons` | list[str] \| None | 自动模式对比理由列表（OIS suggestion 在服务端按 5.2/5.3 校验后拼入） |
-| `benchmark_id` | str \| None | 本次采用的标准样例编号 |
+| `benchmark_id` | str \| None | 本次采用的标准样例编号；证据门控未计分时为 `evidence-gate` |
+| `prompt` | str \| None | 证据门控提示语：`请开始朗诵` / `请继续发音` / `请重新录制`；`evidence_state=ok` 时为 `null` |
+| `evidence_state` | str \| None | 本次实测证据状态：`ok` / `silent` / `sparse` / `unknown`；手动模式为 `null` |
+| `prosody` | object \| None | 仅 `ok` 时返回：`{style, style_label, references[], aspects[5], measured{}}`，即五维语速/语调/轻重音/语气/断句的实测值、参考区间、状态与 OIS 文案；`silent/sparse/unknown` 时为 `null` |
+
+> **证据门控与评分（HTTP 层行为，不改第 4 节字段）**：`auto_judge=true` 时先看 `POST /diagnose` 缓存的证据状态。`silent/sparse/unknown` 一律 `passed=false`、`score=0.0`、`reasons` 首条为提示语（如「请开始朗诵」），`skill_state` 仍按 D3 状态机记录本次尝试（不视为过关）。`ok` 时语速只取实测值（有声转写时用实测词数 ÷ 有效发声秒数；无转写时用实测音节峰估算的发音语速 WPM）；语速 ≤ 0 直接 0 分不过关；内容覆盖、填充词、低置信度规则仅在确实完成语音转写核对时参与扣分，未核验时 `reasons` 追加「本次未启用语音转写，内容与参考稿是否一致未核验；以上判定只依据实测发声、语速和停顿。」。
 
 **错误码**：`DRILL_NOT_FOUND` / `INVALID_REQUEST` / `SCHEMA_VALIDATION_ERROR` / `PIPELINE_FAILURE`
 
@@ -523,3 +535,71 @@ curl -X POST "http://127.0.0.1:8000/diagnose" \
 | `items[]` | DiagnosisItem[] | 1 条针对最弱维度的汇总 OIS（无可用维度时为空数组） |
 
 **错误码**：`INVALID_REQUEST`（400：session_id 非法） / `SCHEMA_VALIDATION_ERROR`（422：空 results、维度 key 未知、分数越界等）
+
+---
+
+## 9. 演讲稿润色（HTTP 层扩展，不改变契约第 4 节数据结构）
+
+### 9.1 POST /polish/script
+
+对用户自己的英文演讲稿做逐句润色：删除套话开头与冗词/口头词、拆分过长句、标出重读词与断句位置，并可在带实测数据时给出针对性朗读建议。
+
+**请求字段**（JSON，`extra="forbid"`）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `script` | str | 是 | 英文演讲稿，1—12000 字；为空或超长返回 400/422 |
+| `style` | str \| None | 否 | 指定文体（`opening` / `persuasive` / `informative` / `story` / `ceremony` / `academic` / `interview` / `contest` / `closing` / `data_story`）；不传则按稿子自动推断 |
+| `measured` | object \| None | 否 | 本次实测数值（来自 `/drills/{id}/submit` 的 `prosody.measured`，含 `speech_sec` / `articulation_wpm` / `pitch_range_st` / `stress_contrast_db` / `end_rise_ratio` / `mean_phrase_sec` / `pause_rate_per_min` 等）；传入时朗读建议结合真实数值，不传时只给文稿层面的建议 |
+
+**响应字段**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `script` | str | 润色后的整篇稿子（同 `full_rewrite`） |
+| `style` / `style_label` | str | 使用的文体 key 与中文名 |
+| `summary` | str | 一句话总结（句数、词数、改写句数、拆句/精简处数） |
+| `sentences[]` | 对象数组 | 逐句结果：`{index, original, revised, changed, issues[], actions[], phrases[], stress_words[]}`；`index` 从 0 开始；`issues` 是问题说明，`actions` 是可执行的修改动作，`phrases` 是建议断句分组，`stress_words` 是建议重读的词（≤3 个） |
+| `full_rewrite` | str | 润色后的整篇稿子 |
+| `delivery_notes[]` | str[] | 结合实测数值（或纯文稿）的朗读建议，逐条对应语速/语调/轻重音/语气/断句 |
+| `references[]` | 对象数组 | 对照的本地演讲参考：`{id, title, style, style_label, delivery_hint}`（来自 `data/speech_corpus.json`） |
+| `stats` | object | `{sentence_count, word_count_before, word_count_after, average_sentence_words, long_sentence_count, changed_count, split_count, trim_count, weak_opener}` |
+
+**错误码**：`INVALID_REQUEST`（400：script 为空） / `SCHEMA_VALIDATION_ERROR`（422：字段缺失或超长） / `PIPELINE_FAILURE`（500）
+
+**示例请求**
+
+```json
+{
+  "script": "Today I want to talk about public speaking. Basically, in order to make a good impression, we need a lot of practice.",
+  "measured": { "speech_sec": 6.8, "articulation_wpm": 285, "pitch_range_st": 12.8 }
+}
+```
+
+**示例响应（节选）**
+
+```json
+{
+  "style": "persuasive",
+  "style_label": "说服类",
+  "summary": "共 2 句、22 词…改写 1 句：拆句 0 处、精简用词/口头词 2 处；第 1 句开头偏套话，已给出改写动作。",
+  "sentences": [
+    {
+      "index": 0,
+      "original": "Today I want to talk about public speaking.",
+      "revised": "Today I want to talk about public speaking.",
+      "changed": false,
+      "issues": ["第 1 句用「Today I want to talk about」开头，前 3 秒没有给听众继续听的理由"],
+      "actions": ["删掉「Today I want to talk about」，把「public speaking」直接写成第一句：可以给一个数字或抛一个问题，让听众在第 1 句就知道你要讲什么"],
+      "phrases": ["Today I want to talk about public speaking"],
+      "stress_words": ["Today", "talk"]
+    }
+  ],
+  "full_rewrite": "Today I want to talk about public speaking. To make a good impression, we need much practice.",
+  "delivery_notes": ["语速 285 词/分偏快：参考区间 128—152 词/分…"],
+  "references": [{ "id": "corpus-0012", "title": "…", "style": "persuasive", "style_label": "说服类", "delivery_hint": "…" }],
+  "stats": { "sentence_count": 2, "word_count_before": 22, "word_count_after": 18, "average_sentence_words": 11.0, "long_sentence_count": 0, "changed_count": 1, "split_count": 0, "trim_count": 2, "weak_opener": true }
+}
+```
+
+> 说明：客户端仅在用户打开「演讲稿润色」开关后才调用本端点；返回文本原样展示，客户端不自行改写或补全。原「下一步这样做：在 0.02 秒处，把 Good morning 改写为…」这类模板改写建议已从后端移除。

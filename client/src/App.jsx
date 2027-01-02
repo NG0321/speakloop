@@ -7,6 +7,11 @@ import {
 } from './api/diagnose.js';
 import { restartLocalBackend } from './api/config.js';
 import { MIN_RECORD_SECONDS, WavRecorder } from './audio/wavRecorder.js';
+import {
+  IMPORT_MAX_BYTES,
+  decodeImportedMedia,
+  sampleImportedVideoFace,
+} from './audio/importMedia.js';
 import { readSettings, saveSettings } from './settings.js';
 import { recommendLimitSec } from './record/duration.js';
 import { SCENARIO_PRESETS } from './record/scenarios.js';
@@ -610,6 +615,61 @@ export default function App() {
     ],
   );
 
+  // 「从相册导入」: decode a gallery audio/video file on this device, sample a
+  // few video frames for the face-visible metric, then run the same upload /
+  // diagnosis path as a live recording. Nothing is uploaded except the WAV
+  // audio and the aggregated numbers.
+  const handleImportMedia = useCallback(
+    async (file) => {
+      if (!file) return;
+      if (!referenceText.trim()) {
+        setPhase('stopped');
+        setMessage('参考稿不能为空，请先填好英文稿子，再导入文件分析。');
+        return;
+      }
+      if (Number(file.size) > IMPORT_MAX_BYTES) {
+        setPhase('stopped');
+        setMessage('导入的文件太大（上限 300 MB），请换一个短一点的片段。');
+        return;
+      }
+      setPhase('uploading');
+      setMessage('');
+      try {
+        const decoded = await decodeImportedMedia(file);
+        const faceMetrics = await sampleImportedVideoFace(file);
+        if (audioUrlRef.current) {
+          try {
+            URL.revokeObjectURL(audioUrlRef.current);
+          } catch (_) {
+            /* already revoked */
+          }
+        }
+        audioUrlRef.current = URL.createObjectURL(decoded.blob);
+        pendingVisualRef.current = faceMetrics
+          ? { metrics: faceMetrics, frames: [], videos: [], error: '' }
+          : { metrics: null, frames: [], videos: [], error: '' };
+        setPendingBlob(decoded.blob);
+        setElapsedSec(decoded.durationSec);
+        setPaused(false);
+        await upload(decoded.blob);
+      } catch (error) {
+        setPhase('stopped');
+        pendingVisualRef.current = null;
+        const code = error && error.message ? error.message : '';
+        const text =
+          code === 'TOO_SHORT'
+            ? '导入的音频太短（需至少 0.5 秒），请换一段再试。'
+            : code === 'TOO_LONG'
+              ? '导入的文件超过 5 分钟，请选短一点的片段再试。'
+              : code === 'TOO_LARGE'
+                ? '导入的文件太大（上限 300 MB），请换一个短一点的片段。'
+                : '无法读取这个文件：请确认它是音频或视频（mp3 / m4a / wav / mp4 / mov 等）。';
+        setMessage(text);
+      }
+    },
+    [referenceText, upload],
+  );
+
   const finalizeRecording = useCallback(
     async (reason) => {
       clearTimer();
@@ -638,7 +698,7 @@ export default function App() {
       const recorder = recorderRef.current;
       if (!recorder) return;
       recorderRef.current = null;
-      const { blob, durationSec, reason: stopReason } = await recorder.stop();
+      const { blob, durationSec, reason: stopReason } = await recorder.stop({ allowSilent: true });
       setElapsedSec(durationSec);
 
       if (!blob || durationSec < MIN_RECORD_SECONDS) {
@@ -1216,6 +1276,7 @@ export default function App() {
             onRestartEngine={handleRestartEngine}
             onRestart={handleRequestStart}
             onViewLatest={() => reports[0] && openReportById(reports[0].id)}
+            onImportMedia={handleImportMedia}
           />
         ) : null}
 
@@ -1356,6 +1417,7 @@ export default function App() {
           activeReport ? (
             <ReportPage
               data={activeReport.data}
+              referenceText={activeReport.referenceText || ''}
               isDemo={Boolean(activeReport.isDemo)}
               audioUrl={activeReport.audioUrl || null}
               plan={activeReport.plan}

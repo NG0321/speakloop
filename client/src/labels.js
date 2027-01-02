@@ -15,6 +15,8 @@ export const SKILL_PLAIN_NAME = Object.freeze({
   B3: '停顿与节奏：在哪停、停多久',
   B4: '减少口头禅：um、uh 这类填充词',
   B5: '语速稳定：别忽快忽慢',
+  B6: '语调起伏：别用一个调子从头读到尾',
+  B7: '语气表达：结尾上扬或收沉要有意为之',
   C1: '开场钩子：第一句要让人想听下去',
   C2: '结构条理：先说什么、后说什么',
   C3: '观点支撑：给例子或理由',
@@ -26,6 +28,8 @@ export const SKILL_PLAIN_NAME = Object.freeze({
   'skill-visual-gaze': '眼神交流：看着镜头或观众',
   'skill-visual-gesture': '手势表达：用手势配合重点',
   'skill-visual-expression': '表情变化：别一直面无表情',
+  'skill-visual-face': '正对镜头：让镜头拍到你的正脸',
+  'skill-evidence-0001': '有效发声与完整朗读：先开口读完一遍',
 });
 
 // SkillState.status enum -> plain Chinese.
@@ -100,6 +104,10 @@ export const SKILL_VIDEO_KEYWORD = Object.freeze({
   B3: '英语 朗读 停顿 节奏 示范',
   B4: '英语口语 减少 um uh 填充词 技巧',
   B5: '英语 朗读 语速 稳定 示范',
+  B6: '英语 朗读 语调 起伏 示范',
+  B7: '英语 演讲 语气 表达 示范',
+  'skill-evidence-0001': '英语 朗读 完整 读完 示范',
+  'skill-visual-face': '英语演讲 面对镜头 正脸 示范',
   'skill-0002': '英语口语 减少 um uh 填充词 技巧',
   'skill-0004': '英语 演讲稿 要点 朗读 示范',
   'skill-content-0001': '英语 演讲稿 要点 朗读 示范',

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, ChevronIcon } from '../components/icons.jsx';
 import ConfirmInline from '../components/ConfirmInline.jsx';
 import MiniClip from '../visual/MiniClip.jsx';
+import PolishPanel from '../components/PolishPanel.jsx';
 import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import {
   LEVEL_EXPLAINER,
@@ -78,6 +79,12 @@ function isVisualItem(item) {
 // Reference thresholds mirror data/visual_benchmarks.json for the bar marker
 // only; pass/fail is decided by the backend, never by this page.
 const VISUAL_METRIC_META = Object.freeze([
+  {
+    key: 'face_visible_ratio',
+    label: '人脸在画面内',
+    threshold: 0.25,
+    hint: '镜头拍到正脸的时间占比（低于参考线会提示正视摄像头）',
+  },
   {
     key: 'eye_contact_ratio',
     label: '看向镜头',
@@ -198,6 +205,11 @@ function VisualBody({ metrics, frames, videos = [], error, items, onReplay, onDe
     hasMetrics && metrics.framing_detected && FRAMING_LABEL[metrics.framing_detected]
       ? metrics.framing_detected
       : '';
+  // Older saved reports may not carry every metric key; only show the ones
+  // that actually exist in the stored numbers.
+  const metricMeta = hasMetrics
+    ? VISUAL_METRIC_META.filter((meta) => metrics[meta.key] !== undefined)
+    : [];
 
   return (
     <>
@@ -266,7 +278,7 @@ function VisualBody({ metrics, frames, videos = [], error, items, onReplay, onDe
                   </figcaption>
                   {segment ? (
                     <div className="rp-frame-seg">
-                      {VISUAL_METRIC_META.map((meta) => {
+                      {VISUAL_METRIC_META.filter((meta) => segment[meta.key] !== undefined).map((meta) => {
                         const raw = Number(segment[meta.key]);
                         const valid = Number.isFinite(raw);
                         const pct = valid ? Math.round(Math.max(0, Math.min(1, raw)) * 100) : 0;
@@ -298,7 +310,7 @@ function VisualBody({ metrics, frames, videos = [], error, items, onReplay, onDe
 
       {hasMetrics ? (
         <div className="rp-metrics">
-          {VISUAL_METRIC_META.map((meta) => {
+          {metricMeta.map((meta) => {
             const raw = Number(metrics[meta.key]);
             const valid = Number.isFinite(raw);
             const pct = valid ? Math.round(Math.max(0, Math.min(1, raw)) * 100) : 0;
@@ -350,6 +362,65 @@ function VisualBody({ metrics, frames, videos = [], error, items, onReplay, onDe
  * - no transcript words -> ASR was unavailable, so content was not verified.
  * It never rewrites OIS text and never invents contract fields.
  */
+const PROMPT_WORDS = Object.freeze(['请开始朗诵', '请继续发音', '请重新录制', '请正视摄像头']);
+
+function promptFromText(text) {
+  const raw = String(text || '');
+  for (const word of PROMPT_WORDS) {
+    if (raw.startsWith(word)) return word;
+  }
+  return '';
+}
+
+function detailWithoutPrompt(text, prompt) {
+  const raw = String(text || '');
+  if (!prompt || !raw.startsWith(prompt)) return raw;
+  return raw
+    .slice(prompt.length)
+    .replace(/^[：:，,。.\s]+/, '')
+    .trim();
+}
+
+/**
+ * Evidence prompt banner: shows the backend's plain prompt (请开始朗诵 /
+ * 请继续发音 / 请重新录制 / 请正视摄像头) for the evidence and face items, so a
+ * silent or face-less take is never shown as a normal score. All text comes
+ * verbatim from the backend item fields.
+ */
+function EvidencePromptBanner({ items }) {
+  const list = items.filter(
+    (item) =>
+      item &&
+      (item.sub_skill === 'skill-evidence-0001' || item.sub_skill === 'skill-visual-face'),
+  );
+  if (list.length === 0) return null;
+  return (
+    <section className="rp-prompt-banner" role="alert">
+      {list.map((item) => {
+        const fallback = item.sub_skill === 'skill-visual-face' ? '请正视摄像头' : '请重新录制';
+        const prompt = promptFromText(item.suggestion) || fallback;
+        const detail = detailWithoutPrompt(item.suggestion, prompt);
+        return (
+          <div className="rp-prompt-item" key={item.id}>
+            <strong>{prompt}</strong>
+            <p>{item.observation}</p>
+            {detail ? <p className="rp-prompt-act">{detail}</p> : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/**
+ * Banner that summarises the backend's reading-consistency signal.
+ * - content item C5 present -> backend flagged a large omission vs reference;
+ * - real ASR words present but no C5 -> backend found the reading consistent;
+ * - no transcript words -> no word-level transcript was produced, so the
+ *   analysis below rests on measured prosody (speech time, rate, pitch,
+ *   stress, pauses) compared with the local speech corpus bands.
+ * It never rewrites OIS text and never invents contract fields.
+ */
 function ConsistencyBanner({ isDemo, transcript, items, onBack }) {
   if (isDemo) return null;
   const words = transcript && Array.isArray(transcript.words) ? transcript.words : [];
@@ -359,8 +430,10 @@ function ConsistencyBanner({ isDemo, transcript, items, onBack }) {
   if (!hasRealTranscript) {
     return (
       <section className="rp-consistency rp-consistency-neutral" role="note">
-        <strong>本次未启用语音转写</strong>
-        <p>没有生成逐字稿，朗读内容未与参考稿逐词核对；以下反馈基于音频特征与标准样例对比。</p>
+        <strong>按实测数据分析（本次没有逐字稿）</strong>
+        <p>
+          这次没有生成逐字稿，朗读内容未与参考稿逐词核对；以下评析基于实测的有效发声时长、语速、音高、轻重音、语气与停顿，并和本地演讲参考库的对应区间逐项对照。
+        </p>
       </section>
     );
   }
@@ -908,6 +981,7 @@ function noiseLabel(level) {
 
 export default function ReportPage({
   data,
+  referenceText = '',
   onBack,
   isDemo = false,
   audioUrl = null,
@@ -977,7 +1051,12 @@ export default function ReportPage({
   const transcript = data && data.transcript ? data.transcript : null;
   const items = data && Array.isArray(data.items) ? data.items : [];
   const visualItems = items.filter(isVisualItem);
-  const otherItems = items.filter((item) => !isVisualItem(item));
+  const evidenceItems = items.filter(
+    (item) => item && item.sub_skill === 'skill-evidence-0001',
+  );
+  const otherItems = items.filter(
+    (item) => !isVisualItem(item) && !(item && item.sub_skill === 'skill-evidence-0001'),
+  );
   const skillStates = data && Array.isArray(data.skill_states) ? data.skill_states : [];
   const frameList = Array.isArray(visualFrames) ? visualFrames : [];
   const videoList = Array.isArray(visualVideos)
@@ -1041,6 +1120,8 @@ export default function ReportPage({
         </button>
       ) : null}
 
+      {!isDemo ? <EvidencePromptBanner items={items} /> : null}
+
       <ConsistencyBanner isDemo={isDemo} transcript={transcript} items={items} onBack={onBack} />
 
       <section className="rp-overview">
@@ -1103,7 +1184,7 @@ export default function ReportPage({
         </section>
       ) : null}
 
-      {otherItems.length > 0 || visualItems.length === 0 ? (
+      {otherItems.length > 0 || (visualItems.length === 0 && evidenceItems.length === 0) ? (
         <>
           <h2 className="rp-section-title">
             {visualItems.length > 0 ? '语音与内容反馈' : '诊断反馈'}（{otherItems.length}）
@@ -1122,6 +1203,17 @@ export default function ReportPage({
             </div>
           )}
         </>
+      ) : null}
+
+      {!isDemo && referenceText.trim() ? (
+        <div className="rp-polish">
+          <PolishPanel
+            script={referenceText}
+            measured={null}
+            title="演讲稿润色"
+            lead="开启后按你这份参考稿逐句给出针对性修改：删套话和冗词、拆太长句、标出重读词和断句位置。"
+          />
+        </div>
       ) : null}
 
       {!isDemo ? (

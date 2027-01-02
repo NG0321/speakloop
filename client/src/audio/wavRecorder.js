@@ -469,8 +469,13 @@ export class WavRecorder {
    *   reason ''        -> blob holds a non-silent 16 kHz mono WAV
    *   reason 'silent'  -> recording ran but the microphone delivered silence
    *   reason 'empty' | 'decode' -> capture or decoding failed
+   *
+   * With `{ allowSilent: true }` a silent take still returns its WAV blob so
+   * the backend can measure it and answer with 「请开始朗诵」 instead of the
+   * client blocking it. Without the flag silent takes keep returning null.
    */
-  stop() {
+  stop(options = {}) {
+    this.allowSilent = Boolean(options && options.allowSilent);
     if (this.stoppingPromise) return this.stoppingPromise;
     this.stoppingPromise = this.finishStop().catch(() => ({
       blob: null,
@@ -517,7 +522,11 @@ export class WavRecorder {
       return { blob: null, durationSec: elapsed, reason: 'empty' };
     }
     if (peakOf(chunks) < SILENCE_PEAK) {
-      return { blob: null, durationSec: frames / rate, reason: 'silent' };
+      return {
+        blob: this.allowSilent ? encodeWav(chunks, frames, rate, SAMPLE_RATE) : null,
+        durationSec: frames / rate,
+        reason: 'silent',
+      };
     }
     return {
       blob: encodeWav(chunks, frames, rate, SAMPLE_RATE),
@@ -589,7 +598,11 @@ export class WavRecorder {
     const mono = mixToMono(audioBuffer);
     const seconds = audioBuffer.duration || mono.length / sourceRate;
     if (peakOf([mono]) < SILENCE_PEAK) {
-      return { blob: null, durationSec: seconds, reason: 'silent' };
+      return {
+        blob: this.allowSilent ? encodeWav([mono], mono.length, sourceRate, SAMPLE_RATE) : null,
+        durationSec: seconds,
+        reason: 'silent',
+      };
     }
     return {
       blob: encodeWav([mono], mono.length, sourceRate, SAMPLE_RATE),

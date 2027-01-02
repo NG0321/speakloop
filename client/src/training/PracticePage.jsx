@@ -13,6 +13,7 @@ import MiniClip from '../visual/MiniClip.jsx';
 import { FRAMING_LABEL } from '../visual/visualMetrics.js';
 import { scriptForDrill } from './drillScripts.js';
 import ContextTip from '../onboarding/ContextTip.jsx';
+import PolishPanel from '../components/PolishPanel.jsx';
 import './practice.css';
 
 /**
@@ -136,39 +137,146 @@ function OisBlock({ item, praise = false }) {
   );
 }
 
+const EVIDENCE_SUBSKILL = 'skill-evidence-0001';
+const FACE_SUBSKILL = 'skill-visual-face';
+const PROMPT_WORDS = Object.freeze(['请开始朗诵', '请继续发音', '请重新录制', '请正视摄像头']);
+
+function promptFromText(text) {
+  const raw = String(text || '');
+  for (const word of PROMPT_WORDS) {
+    if (raw.startsWith(word)) return word;
+  }
+  return '';
+}
+
+function detailWithoutPrompt(text, prompt) {
+  const raw = String(text || '');
+  if (!prompt || !raw.startsWith(prompt)) return raw;
+  return raw
+    .slice(prompt.length)
+    .replace(/^[：:，,。.\s]+/, '')
+    .trim();
+}
+
+function formatSecondsValue(sec) {
+  return Number.isFinite(sec) ? `${sec.toFixed(1)} 秒` : '—';
+}
+
+function AspectCard({ aspect }) {
+  const sev = ['high', 'medium', 'low'].includes(aspect.severity) ? aspect.severity : 'low';
+  return (
+    <div className={`pc-aspect sev-${sev}`}>
+      <div className="pc-aspect-head">
+        <span className="pc-aspect-label">{aspect.label}</span>
+        <span className={`pc-aspect-status sev-${sev}`}>{aspect.status_label}</span>
+      </div>
+      <div className="pc-aspect-main">
+        <strong>{aspect.measured_text}</strong>
+        <span>参考区间 {aspect.target_text}</span>
+      </div>
+      <p className="pc-aspect-obs">{aspect.observation}</p>
+    </div>
+  );
+}
+
 function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
   const { diagnosis, submission, frames, visualMetrics } = analysis;
+  const scriptText = analysis.scriptText || '';
   const items = Array.isArray(diagnosis && diagnosis.items) ? diagnosis.items : [];
-  const praiseItems = items.filter((item) => item.severity === 'low');
-  const improveItems = items.filter((item) => item.severity !== 'low');
+  const evidenceItem = items.find((item) => item && item.sub_skill === EVIDENCE_SUBSKILL) || null;
+  const faceItem = items.find((item) => item && item.sub_skill === FACE_SUBSKILL) || null;
+  const audioPrompt =
+    (submission && typeof submission.prompt === 'string' && submission.prompt) ||
+    (evidenceItem ? promptFromText(evidenceItem.suggestion) : '');
+  const facePrompt = faceItem ? promptFromText(faceItem.suggestion) || '请正视摄像头' : '';
+  const evidenceState =
+    submission && submission.evidence_state
+      ? submission.evidence_state
+      : evidenceItem
+        ? 'blocked'
+        : 'ok';
+  const blocked = Boolean(audioPrompt) || ['silent', 'sparse', 'unknown'].includes(evidenceState);
+  // Evidence / face-prompt items are shown in the top banner, not repeated as
+  // ordinary OIS cards below.
+  const shownItems = items.filter(
+    (item) => item && item.sub_skill !== EVIDENCE_SUBSKILL && item.sub_skill !== FACE_SUBSKILL,
+  );
+  const praiseItems = shownItems.filter((item) => item.severity === 'low');
+  const improveItems = shownItems.filter((item) => item.severity !== 'low');
   const passed = Boolean(submission && submission.passed === true);
   const reasons = Array.isArray(submission && submission.reasons)
     ? submission.reasons
     : [];
+  const prosody =
+    submission && submission.prosody && typeof submission.prosody === 'object'
+      ? submission.prosody
+      : null;
+  const aspects = prosody && Array.isArray(prosody.aspects) ? prosody.aspects : [];
+  const measured =
+    prosody && prosody.measured && typeof prosody.measured === 'object' ? prosody.measured : null;
+  const speechSec =
+    measured && Number.isFinite(Number(measured.speech_sec))
+      ? Number(measured.speech_sec)
+      : evidenceState === 'silent'
+        ? 0
+        : null;
+  const styleLabel = prosody && prosody.style_label ? prosody.style_label : '';
   const fullText = diagnosis && diagnosis.transcript
     ? diagnosis.transcript.full_text
     : '';
   const framing = visualMetrics && FRAMING_LABEL[visualMetrics.framing]
     ? visualMetrics.framing
     : '';
+  const verdictClass = blocked ? 'is-block' : passed ? 'is-pass' : 'is-try';
+  const verdictText = blocked ? '未计分' : passed ? '过关了' : '再练一次更稳';
 
   return (
     <div className="pc-dialog-backdrop" role="dialog" aria-modal="true" aria-label="本次练习分析">
       <div className="pc-dialog">
         <div className="pc-dialog-head">
           <div>
-            <h2>这次练得怎么样？</h2>
+            <h2>{blocked ? '这一遍还没有可评的朗读' : '这次练得怎么样？'}</h2>
             <p>{drill.name} · {skillPlainName(drill.related_sub_skill) || drill.skill_label}</p>
           </div>
-          <span className={`pc-verdict ${passed ? 'is-pass' : 'is-try'}`}>
-            {passed ? '过关了' : '再练一次更稳'}
-          </span>
+          <span className={`pc-verdict ${verdictClass}`}>{verdictText}</span>
         </div>
+
+        {audioPrompt || facePrompt ? (
+          <section className="pc-prompt-banner" role="alert">
+            {audioPrompt ? (
+              <div className="pc-prompt-item">
+                <strong>{audioPrompt}</strong>
+                {evidenceItem ? <p>{evidenceItem.observation}</p> : null}
+                {evidenceItem ? (
+                  <p className="pc-prompt-act">
+                    {detailWithoutPrompt(evidenceItem.suggestion, audioPrompt) ||
+                      evidenceItem.suggestion}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {facePrompt ? (
+              <div className="pc-prompt-item">
+                <strong>{facePrompt}</strong>
+                {faceItem ? <p>{faceItem.observation}</p> : null}
+                {faceItem ? (
+                  <p className="pc-prompt-act">
+                    {detailWithoutPrompt(faceItem.suggestion, facePrompt) || faceItem.suggestion}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         <div className="pc-summary">
           <div className="pc-summary-item">
             <span>本次得分</span>
-            <strong>{formatScore(submission && submission.score)}</strong>
+            <strong>{blocked ? '未计分' : formatScore(submission && submission.score)}</strong>
+          </div>
+          <div className="pc-summary-item">
+            <span>实测有效发声</span>
+            <strong>{formatSecondsValue(speechSec)}</strong>
           </div>
           <div className="pc-summary-item">
             <span>镜头小视频</span>
@@ -180,38 +288,65 @@ function AnalysisDialog({ drill, analysis, onRetry, onBack, onOpenLibrary }) {
           </div>
         </div>
 
+        {aspects.length > 0 ? (
+          <section className="pc-block pc-block-aspects">
+            <h3>五维实测对照</h3>
+            <p className="pc-block-lead">
+              下面是本次录音的实测数值，和本地演讲参考库{styleLabel ? `（${styleLabel}）` : ''}
+              的区间逐项对照；评析和建议都由这些实测数据得出。
+            </p>
+            <div className="pc-aspect-grid">
+              {aspects.map((aspect) => (
+                <AspectCard aspect={aspect} key={aspect.key} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         <section className="pc-block pc-block-praise">
           <h3>夸奖与亮点</h3>
           <p className="pc-block-lead">
-            {passed
-              ? '这次过关了。下面是这次读得稳、可以保留的做法。'
-              : '先看这次做得好的地方。'}
+            {blocked
+              ? '这一遍没有产生可计分的评价；按上面的提示重录一遍，再看这里。'
+              : passed
+                ? '这次过关了。下面是这次读得稳、可以保留的做法。'
+                : '先看这次做得好的地方。'}
           </p>
           {praiseItems.length > 0 ? (
             praiseItems.map((item) => <OisBlock item={item} praise key={item.id} />)
           ) : (
-            <p className="pc-block-empty">这次没有单独列出夸奖条目，往下看可以提升的地方。</p>
+            <p className="pc-block-empty">
+              {blocked ? '还没有可夸奖的内容。' : '这次没有单独列出夸奖条目，往下看可以提升的地方。'}
+            </p>
           )}
         </section>
 
-        <section className="pc-block pc-block-improve">
-          <h3>可以提升的点</h3>
-          <p className="pc-block-lead">
-            <b className="pc-sev-red">红色 = 优先改</b>　<b className="pc-sev-orange">橙色 = 值得改</b>　<b className="pc-sev-green">绿色 = 有空再改</b>
-          </p>
-          {reasons.length > 0 ? (
-            <div className="pc-reason-list">
-              {reasons.map((text, index) => (
-                <p className="pc-reason-line" key={`reason-${index}`}>{text}</p>
-              ))}
-            </div>
-          ) : null}
-          {improveItems.length > 0 ? (
-            improveItems.map((item) => <OisBlock item={item} key={item.id} />)
-          ) : reasons.length === 0 ? (
-            <p className="pc-block-empty">这次没有需要重点修正的条目。</p>
-          ) : null}
-        </section>
+        {!blocked || improveItems.length > 0 ? (
+          <section className="pc-block pc-block-improve">
+            <h3>可以提升的点</h3>
+            {!blocked ? (
+              <>
+                <p className="pc-block-lead">
+                  <b className="pc-sev-red">红色 = 优先改</b>　<b className="pc-sev-orange">橙色 = 值得改</b>　<b className="pc-sev-green">绿色 = 有空再改</b>
+                </p>
+                {reasons.length > 0 ? (
+                  <div className="pc-reason-list">
+                    {reasons.map((text, index) => (
+                      <p className="pc-reason-line" key={`reason-${index}`}>{text}</p>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+            {improveItems.length > 0 ? (
+              improveItems.map((item) => <OisBlock item={item} key={item.id} />)
+            ) : !blocked && reasons.length === 0 ? (
+              <p className="pc-block-empty">这次没有需要重点修正的条目。</p>
+            ) : null}
+          </section>
+        ) : null}
+
+        {scriptText ? <PolishPanel script={scriptText} measured={measured} /> : null}
 
         {frames.length > 0 ? (
           <section className="pc-block pc-block-frames">
@@ -302,7 +437,7 @@ export default function PracticePage({
       clearTimer();
       setPhase('analyzing');
       if (recorderRef.current === recorder) recorderRef.current = null;
-      const { blob, durationSec, reason: stopReason } = await recorder.stop();
+      const { blob, durationSec, reason: stopReason } = await recorder.stop({ allowSilent: true });
       const visualInfo = stopVisualSafely();
       if (!blob || durationSec < MIN_RECORD_SECONDS) {
         setPhase('failed');
@@ -337,6 +472,7 @@ export default function PracticePage({
           submission,
           frames: visualInfo.frames,
           visualMetrics: visualInfo.metrics,
+          scriptText: readingText,
         });
         setPhase('done');
         setError('');

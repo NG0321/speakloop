@@ -360,7 +360,7 @@
 
 .pc-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -649,4 +649,110 @@
 
 .pc-frame .mini-clip img {
   height: 92px;
+}
+
+/* ---- 实测提示横幅 / 五维实测 / 未计分状态 ---- */
+.pc-verdict.is-block {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.pc-prompt-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #f5c2c2;
+}
+.pc-prompt-item strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #b91c1c;
+}
+.pc-prompt-item p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #7f1d1d;
+}
+.pc-prompt-item .pc-prompt-act {
+  color: #334155;
+}
+.pc-aspect-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pc-aspect {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line-strong);
+}
+.pc-aspect.sev-high {
+  border-left-color: #dc2626;
+}
+.pc-aspect.sev-medium {
+  border-left-color: #ea8a1f;
+}
+.pc-aspect.sev-low {
+  border-left-color: #16a34a;
+}
+.pc-aspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pc-aspect-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.pc-aspect-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.pc-aspect-status.sev-high {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.pc-aspect-status.sev-medium {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.pc-aspect-status.sev-low {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.pc-aspect-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+}
+.pc-aspect-main strong {
+  font-size: 16px;
+  color: #0f172a;
+}
+.pc-aspect-main span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pc-aspect-obs {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #475569;
+}
+.pc-dialog .polish-box {
+  margin-top: 2px;
 }
